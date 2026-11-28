@@ -95,7 +95,9 @@
   const PF_KEY = 'bplus-perfile';
   const pf = () => store.get(PF_KEY, {});
   X.fileKey = '';
+  let curItem = null;
   X.onFileChange = (item) => {
+    curItem = item || null;
     if (typeof cancelOff === 'function') cancelOff();
     if (S.mode === 'movie') setMode('none');
     refreshBtn();
@@ -300,7 +302,9 @@
   }
   function refreshBtn() {
     const on = S.mode !== 'none';
-    offBtn.classList.toggle('armed', S.mode === 'time' || S.mode === 'movie');
+    const idx = curItem ? playlist.indexOf(curItem) : current, lastVid = playlist.length > 0 && (idx >= 0 ? idx : current) === playlist.length - 1;
+    offBtn.classList.toggle('armed', S.mode === 'time' || S.mode === 'movie' || (S.mode === 'playlist' && lastVid));
+    offBtn.classList.toggle('armed-ok', S.mode === 'playlist' && !lastVid);
     offBtn.title = on ? L('إيقاف الكمبيوتر: مفعّل (', 'Shutdown: on (') + modeText() + L('). انقر لتغيير الإعداد.', '). Click to change.') :
       L('إيقاف الكمبيوتر. انقر لفتح الشريط، وانقر بزر الفأرة الأيمن لإيقافه بعد انتهاء هذا الفيلم.', 'Shut down the computer. Click for the bar, right-click to shut down after this movie ends.');
     updateSleep();
@@ -320,7 +324,7 @@
   }
   X.clear = () => setMode('none');
   X.endCheck = () => {
-    if (S.mode === 'movie') { setMode('none'); return true; }
+    if (S.mode !== 'none') { setMode('none'); return true; }
     if (S.mode === 'playlist') {
       const last = P().autoNext === false || (!shuffleOn && repeatMode !== 'all' && current >= playlist.length - 1);
       if (last) { setMode('none'); return true; }
@@ -452,6 +456,7 @@
   }
   function clearOver() { plList.querySelectorAll('.x-over-top,.x-over-bot,.x-drag').forEach((n) => n.classList.remove('x-over-top', 'x-over-bot', 'x-drag')); }
   X.afterRender = () => {
+    try { refreshBtn(); } catch {}
     ensureSearch();
     const kids = [...plList.children];
     kids.forEach((li, i) => {
