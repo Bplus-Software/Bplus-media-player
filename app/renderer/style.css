@@ -352,3 +352,10 @@ html:fullscreen body.fs-pure.fs-cursor #video-wrap, html:fullscreen body.fs-pure
 
 #quick-av footer{align-items:center;gap:8px}#quick-av footer .auto-note{flex:1;font-size:11px;color:var(--text-faint);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #quick-av footer .auto-btn{background:var(--accent);border-color:var(--accent);color:#fff}#quick-av footer .auto-btn:disabled{opacity:.6;cursor:default}
+
+.about-apps{margin:16px auto 6px;max-width:420px;text-align:start}
+.about-apps-title{font-size:13px;font-weight:600;color:var(--text);margin-bottom:6px;text-align:center}
+.about-app{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 10px;border-bottom:1px solid var(--border);font-size:12.5px}
+.about-app:last-of-type{border-bottom:0}
+.about-app-name{color:var(--text)}.about-app-plat{color:var(--text-faint);font-size:11.5px}
+.about-links{display:flex;justify-content:center;gap:8px;margin-top:10px}
