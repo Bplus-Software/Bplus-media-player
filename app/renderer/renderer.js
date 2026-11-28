@@ -87,6 +87,7 @@ function renderPlaylist() {
     plList.appendChild(li);
   });
   BPLUS_ICONS.hydrate(plList);
+  if (window.BPLUS_X) BPLUS_X.afterRender();
 }
 
 /* Same-format sibling expansion (Settings > Playback). */
@@ -181,11 +182,12 @@ function mediaFailure(code){const en=window.bplusPrefs?.language==='en';const me
 async function playAt(i, forcePlay=false, noPlay=false) {
   if (i < 0 || i >= playlist.length) return;
   savePosition();const serial=++playbackSerial;
-  if(typeof setOffArmed==='function'){cancelOff();setOffArmed(false);}
+  if(window.BPLUS_X)BPLUS_X.onFileChange(playlist[i]);else if(typeof setOffArmed==='function'){cancelOff();setOffArmed(false);}
   current = i;const item = playlist[i];
   player.pause();player.removeAttribute('src');player.load();audioViz.hidden=true;
   activeResumeKey=null;
-  const key=resumeKey(item.path);const resume=window.bplusPrefs?.resumeOn===false?0:(resumePositions[key]?.time||0);
+  const key=resumeKey(item.path);let resume=window.bplusPrefs?.resumeOn===false?0:(resumePositions[key]?.time||0);
+  if(window.BPLUS_X&&BPLUS_X.pendingSeek!=null){resume=BPLUS_X.pendingSeek;BPLUS_X.pendingSeek=null}
   titleLabel.textContent = item.name;tbTitle.textContent = item.name + '  |  B+ Media Player';
   dropHint.classList.add('hidden');renderPlaylist();if(window.BPLUS_RECENT)window.BPLUS_RECENT.add(item);try{localStorage.setItem('bplus-last',JSON.stringify({path:item.path,name:item.name}))}catch{}
   async function loadPrepared(result){
@@ -200,14 +202,17 @@ async function playAt(i, forcePlay=false, noPlay=false) {
   }
   try{
    let result;
-   try{result=await window.bplus.prepareMedia(item.path,false);}
+   const aIdx=window.BPLUS_X?await BPLUS_X.audioFor(item):0;
+   if(serial!==playbackSerial)return;
+   try{result=await window.bplus.prepareMedia(item.path,false,aIdx);}
    catch(engineError){if(serial!==playbackSerial)return;if(!String(engineError).includes('ENGINE_MISSING'))throw engineError;result={url:item.url,converted:false,engineOffline:true};}
    if(serial!==playbackSerial)return;
-   try{await loadPrepared(result)}catch(error){if(serial!==playbackSerial)return;if(result.converted)throw error;try{result=await window.bplus.prepareMedia(item.path,true)}catch(engineError){if(result.engineOffline)throw error;throw engineError}await loadPrepared(result);}
+   try{await loadPrepared(result)}catch(error){if(serial!==playbackSerial)return;if(result.converted)throw error;try{result=await window.bplus.prepareMedia(item.path,true,aIdx)}catch(engineError){if(result.engineOffline)throw error;throw engineError}await loadPrepared(result);}
    if(serial!==playbackSerial)return;
    const sub=window.bplusPrefs?.autoSub===false?null:await window.bplus.autoSubtitle(item.path);
    if(serial!==playbackSerial)return;
    if(sub)setSubtitle(sub,true);else clearSubtitle();
+   if(window.BPLUS_X)BPLUS_X.afterLoad(item,serial,!!sub);
   }catch(error){if(serial!==playbackSerial||String(error).includes('CANCELED'))return;prep.hidden=false;prep.querySelector('strong').textContent=mediaFailure(String(error).split(':').pop().trim());prep.querySelector('span').textContent=item.name;setPlayingUI(false);}
 }
 
@@ -750,7 +755,7 @@ player.addEventListener('pause', () => setPlayingUI(false));
 /* Shut down the computer after the current file. Off by default and reset whenever another file loads. */
 let offArmed=false,offTimer=0;
 const offBtn=$('b-off'),offDlg=$('off-dlg');
-function setOffArmed(v){offArmed=!!v;offBtn.classList.toggle('armed',offArmed);offBtn.title=offArmed?L('إيقاف الكمبيوتر بعد هذا الفيديو: مفعّل','Shutdown after this video: on'):L('إيقاف الكمبيوتر بعد انتهاء هذا الفيديو','Shut down computer after this video');}
+function setOffArmed(v){offArmed=!!v;if(window.BPLUS_X)BPLUS_X.refreshBtn();else offBtn.classList.toggle('armed',offArmed);if(window.BPLUS_X)return;offBtn.title=offArmed?L('إيقاف الكمبيوتر بعد هذا الفيديو: مفعّل','Shutdown after this video: on'):L('إيقاف الكمبيوتر بعد انتهاء هذا الفيديو','Shut down computer after this video');}
 function cancelOff(){clearInterval(offTimer);offTimer=0;offDlg.hidden=true;}
 function startOffCountdown(){
   let n=30;offDlg.hidden=false;
@@ -759,12 +764,12 @@ function startOffCountdown(){
   const tick=()=>{$('off-n').textContent=n;if(n<=0){cancelOff();window.bplus.shutdown&&window.bplus.shutdown();return;}n--;};
   tick();offTimer=setInterval(tick,1000);
 }
-offBtn.addEventListener('click',()=>{setOffArmed(!offArmed);showOsd(offArmed?L('سيتم إيقاف الكمبيوتر بعد هذا الفيديو','Shutdown after this video: on'):L('تم إلغاء إيقاف الكمبيوتر','Shutdown after this video: off'));});
-$('off-cancel').addEventListener('click',()=>{cancelOff();setOffArmed(false);showOsd(L('تم إلغاء إيقاف الكمبيوتر','Shutdown after this video: off'));});
+offBtn.addEventListener('click',(ev)=>{if(window.BPLUS_X){ev.stopPropagation();BPLUS_X.openSleep();return}setOffArmed(!offArmed);showOsd(offArmed?L('سيتم إيقاف الكمبيوتر بعد هذا الفيديو','Shutdown after this video: on'):L('تم إلغاء إيقاف الكمبيوتر','Shutdown after this video: off'));});
+$('off-cancel').addEventListener('click',()=>{cancelOff();if(window.BPLUS_X)BPLUS_X.clear();setOffArmed(false);showOsd(L('تم إلغاء إيقاف الكمبيوتر','Shutdown after this video: off'));});
 document.addEventListener('keydown',e=>{if(!offDlg.hidden&&e.key==='Escape'){e.stopPropagation();$('off-cancel').click();}},true);
 setOffArmed(false);
 player.addEventListener('ended', () => {
-  if (offArmed) { startOffCountdown(); return; }
+  if (window.BPLUS_X ? BPLUS_X.endCheck() : offArmed) { startOffCountdown(); return; }
   if (repeatMode === 'one') return; /* native loop replays */
   if (repeatMode === 'all' && !shuffleOn && current >= playlist.length - 1) { playAt(0); return; }
   if (repeatMode === 'all' || window.bplusPrefs?.autoNext !== false) next();
@@ -940,7 +945,7 @@ $('pl-add').onclick = () => window.bplus.openFiles();
 $('pl-clear').onclick = () => { playbackSerial++;window.bplus.cancelPreparation();prep.hidden=true;audioViz.hidden=true;savePosition();activeResumeKey=null;playlist = []; current = -1; player.removeAttribute('src'); player.load(); setPlayingUI(false); titleLabel.textContent = ''; tbTitle.textContent = ''; renderPlaylist(); };
 
 player.addEventListener('click', togglePlay);
-player.addEventListener('dblclick',()=>{if(!player.getAttribute('src'))window.bplus.openFiles();else toggleFullscreen()});
+player.addEventListener('dblclick',()=>{if(!player.getAttribute('src'))window.bplus.openFiles();else if(window.BPLUS_X)BPLUS_X.dbl();else toggleFullscreen()});
 dropHint.style.pointerEvents='none';
 $('video-wrap').addEventListener('dblclick',e=>{if(e.target!==player&&!player.getAttribute('src'))window.bplus.openFiles()});
 
@@ -1059,6 +1064,7 @@ $('tb-menu').onclick = (ev) => {
     li.onmouseenter = () => { clearTimeout(subCloseT); clearTimeout(subOpenT); subOpenT = setTimeout(() => openRecentSub(li, 'lib'), 90); };
     c.onmouseover = (ev) => { const it = ev.target.closest && ev.target.closest('.pop-item'); if (it && it !== ri && it !== li && subItem) closeRecentSub(false); else if (it && it !== ri && it !== li) clearTimeout(subOpenT); };
     popSep(c);
+    if (window.BPLUS_X) BPLUS_X.menuItems(c);
     popItem(c, L('تحميل ملف ترجمة...', 'Load subtitles...'), 'Ctrl+L', () => window.bplus.openSubtitleDialog(), { icon: 'm-sub' });
     popItem(c, L('إظهار / إخفاء الترجمة', 'Show / hide subtitles'), 'Ctrl+T', toggleSubtitleVisible, { icon: 'm-eye' });
     popSep(c);
@@ -1093,6 +1099,7 @@ $('video-wrap').addEventListener('contextmenu', (e) => {
     popItem(c, L('السابق', 'Previous'), 'PgUp', prev, { icon: 'm-prev' });
     popSep(c);
     popItem(c, L('فتح ملف...', 'Open file...'), 'Ctrl+O', () => window.bplus.openFiles(), { icon: 'm-file' });
+    if (window.BPLUS_X) BPLUS_X.menuItems(c);
     popItem(c, L('تحميل ترجمة...', 'Load subtitles...'), 'Ctrl+L', () => window.bplus.openSubtitleDialog(), { icon: 'm-sub' });
     popItem(c, L('لقطة شاشة', 'Snapshot'), null, takeSnapshot, { icon: 'm-cam' });
     popSep(c);
@@ -1237,6 +1244,7 @@ async function receiveExternal(payload){
 }
 window.bplus.onExternalMedia(receiveExternal);
 window.addEventListener('DOMContentLoaded',async()=>{try{await receiveExternal(await window.bplus.pullLaunch())}catch(e){showOsd(L('تعذر فتح الملف: ','Could not open the file: ')+iso(e.message))}
+  try{if(window.BPLUS_X&&playlist.length===0)await BPLUS_X.restore();else if(window.BPLUS_X){BPLUS_X.ready=true}}catch{}
   // optional: reopen the last played file, paused, when B+ starts without a file
   try{
     if(window.bplusPrefs?.lastOpenOn&&playlist.length===0){
