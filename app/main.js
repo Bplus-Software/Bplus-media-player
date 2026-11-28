@@ -120,6 +120,8 @@ async function downloadUpdate(info){
  }catch(err){updDownloading=false;const msg=String(err&&err.message||err);updState={phase:'idle',received:0,total:0,version:'',path:'',ctl:null};if(msg==='CANCELED'){log('canceled by user (partial file kept for resume)');return{status:'canceled'}}log('FAILED '+msg);return{status:'error',message:msg,logPath:lp}}
 }
 ipcMain.handle('update:download',async(e,info)=>downloadUpdate(info));
+const ABOUT_LINKS={mail:'mailto:basem.sadoun@gmail.com',facebook:'https://www.facebook.com/share/1Dc1WUNHUF/',youtube:'https://youtube.com/@basem.sadoun'};
+ipcMain.handle('about:open',(e,key)=>{const u=Object.prototype.hasOwnProperty.call(ABOUT_LINKS,key)?ABOUT_LINKS[key]:null;return u?shell.openExternal(u):false});
 ipcMain.handle('update:open-page',()=>shell.openExternal('https://github.com/'+UPD_REPO+'/releases/latest'));
 ipcMain.handle('update:cancel',()=>{if(updState.ctl){updState.ctl.abort();return true}return false});
 ipcMain.handle('update:state',()=>({phase:updState.phase,received:updState.received,total:updState.total,version:updState.version,path:updState.path}));

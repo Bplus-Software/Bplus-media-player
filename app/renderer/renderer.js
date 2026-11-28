@@ -174,9 +174,9 @@ function savePosition(){
 let lastPositionSave=0;player.addEventListener('timeupdate',()=>{if(Date.now()-lastPositionSave>1500){savePosition();lastPositionSave=Date.now()}});
 player.addEventListener('pause',savePosition);window.addEventListener('beforeunload',savePosition);
 let playbackSerial=0;
-const prep=document.createElement('div');prep.id='media-preparation';prep.hidden=true;prep.innerHTML='<strong></strong><span></span><button type="button">إلغاء / Cancel</button>';document.getElementById('video-wrap').append(prep);
+const prep=document.createElement('div');prep.id='media-preparation';prep.hidden=true;prep.innerHTML='<strong></strong><span></span><button type="button">إلغاء</button>';document.getElementById('video-wrap').append(prep);
 prep.querySelector('button').onclick=()=>{playbackSerial++;window.bplus.cancelPreparation();prep.hidden=true;};
-window.bplus.onPreparation(info=>{if(info.state==='idle'){prep.hidden=true;return}prep.hidden=false;prep.querySelector('strong').textContent=window.bplusPrefs?.language==='en'?'Preparing for playback locally':'تجهيز الملف للتشغيل على جهازك';prep.querySelector('span').textContent=info.name+' · '+fmt(info.seconds||0);});
+window.bplus.onPreparation(info=>{if(info.state==='idle'){prep.hidden=true;return}prep.hidden=false;prep.querySelector('button').textContent=L('إلغاء','Cancel');prep.querySelector('strong').textContent=window.bplusPrefs?.language==='en'?'Preparing for playback locally':'تجهيز الملف للتشغيل على جهازك';prep.querySelector('span').textContent=info.name+' · '+fmt(info.seconds||0);});
 function mediaFailure(code){const en=window.bplusPrefs?.language==='en';const messages={ENGINE_MISSING:en?'Offline decoder is missing. Reinstall B+.':'محرك التشغيل غير موجود. أعد تثبيت B+.',DISK_FULL:en?'Not enough free disk space for preparation.':'المساحة غير كافية لتجهيز الملف.',NO_READABLE_STREAM:en?'No readable media stream. The file may be damaged or protected.':'تعذر قراءة الوسائط. قد يكون الملف تالفًا أو محميًا.',CONVERSION_FAILED:en?'This file could not be prepared. The codec may be unsupported, damaged or protected.':'تعذر تجهيز الملف. قد يكون الترميز غير مدعوم أو الملف تالفًا أو محميًا.'};return messages[code]||(en?'Could not open this media file.':'تعذر فتح ملف الوسائط.');}
 async function playAt(i, forcePlay=false, noPlay=false) {
   if (i < 0 || i >= playlist.length) return;
@@ -902,7 +902,7 @@ async function searchSubtitle() {
   const found = await window.bplus.findSubtitle(item.path);
   if (found) { setSubtitle(found); showOsd(L('تم تحميل الترجمة: ', 'Subtitle loaded: ') + found.name); return; }
   await window.bplus.webSearchSubtitle(item.name);
-  showOsd(L('لا توجد ترجمة بجوار الملف، فتحت البحث في المتصفح', 'No subtitle next to the file, opened a web search'));
+  showOsd(L('لا توجد ترجمة بجوار الملف، فُتح البحث في المتصفح', 'No subtitle next to the file, opened a web search'));
 }
 bSubVis.onclick = toggleSubtitleVisible;
 $('b-snap').onclick = takeSnapshot;
@@ -1200,7 +1200,7 @@ window.bplus.onTestRun(async (entries) => {
   }
   const sub = { ok: false };
   try {
-    const vtt = srtToVtt('1\n00:00:00,500 --> 00:00:02,000\nمرحبا بالعالم\n\n2\n00:00:02,500 --> 00:00:04,000\nسطر ثاني\n');
+    const vtt = srtToVtt('1\n00:00:00,500 --> 00:00:02,000\nمرحبا بالعالم\n\n2\n00:00:02,500 --> 00:00:04,000\nالسطر الثاني\n');
     sub.hasHeader = vtt.startsWith('WEBVTT');
     const url = URL.createObjectURL(new Blob([vtt], { type: 'text/vtt' }));
     const tr = document.createElement('track');
