@@ -220,7 +220,25 @@ app.whenReady().then(()=>{
  // Converted files are session-only. Originals are never modified.
  engine.clear();
 });
-ipcMain.handle('media:prepare',(e,p,force)=>engine.prepare(p,force));
+ipcMain.handle('media:prepare',(e,p,force,audioIdx)=>engine.prepare(p,force,audioIdx));
+ipcMain.handle('media:probe',(e,p)=>typeof p==='string'&&path.isAbsolute(p)?engine.probe(p):null);
+ipcMain.handle('media:extract-sub',(e,p,n)=>typeof p==='string'&&path.isAbsolute(p)?engine.extractSubtitle(p,n):null);
+// Mini window: small, always on top, remembers the previous size and position.
+let miniPrev=null;
+ipcMain.handle('window:mini',(e,flag)=>{
+ if(!win||win.isDestroyed())return false;
+ if(flag&&!miniPrev){
+  miniPrev={bounds:win.getBounds(),max:win.isMaximized(),top:win.isAlwaysOnTop(),minSize:win.getMinimumSize()};
+  if(miniPrev.max)win.unmaximize();
+  const wa=require('electron').screen.getDisplayMatching(win.getBounds()).workArea;
+  win.setMinimumSize(320,200);const w=400,h=260;
+  win.setBounds({x:wa.x+wa.width-w-16,y:wa.y+wa.height-h-16,width:w,height:h});win.setAlwaysOnTop(true);
+ }else if(!flag&&miniPrev){
+  const m=miniPrev;miniPrev=null;win.setMinimumSize(m.minSize[0],m.minSize[1]);win.setAlwaysOnTop(!!m.top);
+  win.setBounds(m.bounds);if(m.max)win.maximize();
+ }
+ return !!miniPrev;
+});
 ipcMain.handle('media:cancel',()=>engine.cancel());
 ipcMain.handle('media:clear-cache',()=>engine.clear());
 ipcMain.handle('media:open', openMedia);

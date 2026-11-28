@@ -8,16 +8,17 @@ const extensions=['mp4','m4v','mov','webm','ogv','ogg','mp3','flac','wav','aac',
 class OfflineEngine{
  constructor({binary,cache,onProgress=()=>{}}){this.binary=binary;this.cache=cache;this.onProgress=onProgress;this.job=null;this.serial=0;}
  cancel(){this.serial++;if(this.job){this.job.kill();this.job=null;}}
- async prepare(input,force=false){
+ async prepare(input,force=false,audioIdx=0){
+  audioIdx=Math.max(0,Math.min(31,parseInt(audioIdx,10)||0));
   this.cancel();const serial=this.serial;
   const st=fs.statSync(input);if(!st.isFile())throw Error('NOT_A_FILE');
   if(!extensions.includes(path.extname(input).slice(1).toLowerCase()))throw Error('UNSUPPORTED_EXTENSION');
-  const key=crypto.createHash('sha256').update(path.resolve(input)+'\0'+st.size+'\0'+st.mtimeMs).digest('hex');
+  const key=crypto.createHash('sha256').update(path.resolve(input)+'\0'+st.size+'\0'+st.mtimeMs+(audioIdx?'\0a'+audioIdx:'')).digest('hex');
   fs.mkdirSync(this.cache,{recursive:true});
   // Fast path: containers Chromium demuxes natively play immediately; a decode
   // failure in the renderer re-invokes prepare with force for probe + convert.
   const nativeContainer=['mp4','m4v','mov','webm','ogv','ogg','mp3','flac','wav','aac','m4a','opus','oga','weba'].includes(path.extname(input).slice(1).toLowerCase());
-  if(!force&&nativeContainer){this.onProgress({state:'idle'});return {url:pathToFileURL(input).href,converted:false};}
+  if(!force&&!audioIdx&&nativeContainer){this.onProgress({state:'idle'});return {url:pathToFileURL(input).href,converted:false};}
   // Read stream headers only, then choose native playback or local conversion.
   this.onProgress({state:'probing',name:path.basename(input),seconds:0});
   const metadata=await this.run(['-hide_banner','-nostdin','-protocol_whitelist','file,pipe,data','-i',input],serial,true);
@@ -26,11 +27,13 @@ class OfflineEngine{
   // block direct playback or enter the converted file.
   const videoStreams=[...metadata.matchAll(/^\s*Stream #.*Video:\s*(\w+)[^\n]*$/gm)].map(m=>({codec:m[1],attached:/\(attached pic\)/.test(m[0])}));
   const video=(videoStreams.find(s=>!s.attached)||{}).codec;
-  const audio=metadata.match(/^\s*Stream #.*Audio:\s*(\w+)/m)?.[1];
+  const audioCodecs=[...metadata.matchAll(/^\s*Stream #.*Audio:\s*(\w+)/gm)].map(m=>m[1]);
+  if(audioIdx>=audioCodecs.length)audioIdx=0;
+  const audio=audioCodecs[audioIdx];
   if(!video&&!audio)throw Error('NO_READABLE_STREAM');
   const nativeVideo=!video||['h264','vp8','vp9','av1','theora'].includes(video);
   const nativeAudio=!audio||['aac','mp3','flac','opus','vorbis','pcm_s16le','pcm_s24le','pcm_f32le','mp2'].includes(audio);
-  if(!force&&nativeContainer&&nativeVideo&&nativeAudio){this.onProgress({state:'idle'});return {url:pathToFileURL(input).href,converted:false};}
+  if(!force&&!audioIdx&&nativeContainer&&nativeVideo&&nativeAudio){this.onProgress({state:'idle'});return {url:pathToFileURL(input).href,converted:false};}
   this.onProgress({state:'converting',name:path.basename(input),seconds:0});
   // Audio-only results stay in a plain audio file so every browser decodes them.
   const ext=video?'.mp4':(audio==='mp3'?'.mp3':'.mp4');
@@ -39,7 +42,7 @@ class OfflineEngine{
   const temp=path.join(this.cache,key+'.partial'+ext);
   try{
    // 0:V selects real video only; attached covers are excluded by the muxer too.
-   const args=['-hide_banner','-nostdin','-y','-loglevel','error','-protocol_whitelist','file,pipe,data','-i',input,'-map','0:V:0?','-map','0:a:0?','-sn','-dn'];
+   const args=['-hide_banner','-nostdin','-y','-loglevel','error','-protocol_whitelist','file,pipe,data','-i',input,'-map','0:V:0?','-map','0:a:'+audioIdx+'?','-sn','-dn'];
    if(video)args.push(...(video==='h264'?['-c:v','copy']:['-vf','scale=trunc(iw/2)*2:trunc(ih/2)*2','-c:v','libx264','-preset','veryfast','-crf','20','-pix_fmt','yuv420p']));
    // Keep MP3 audio as an MP3 file; everything else becomes AAC in MP4.
    const copyAudio=audio==='aac'||audio==='mp3';
@@ -61,6 +64,45 @@ class OfflineEngine{
    child.once('close',code=>{clearTimeout(timer);if(this.job===child)this.job=null;if(serial!==this.serial)reject(Error('CANCELED'));else if(probe)resolve(error);else if(code===0)resolve(error);else reject(Error(/No space left|not enough space/i.test(error)?'DISK_FULL':'CONVERSION_FAILED'));});
   });
  }
+ // Read-only helpers. They never touch this.job, so a probe cannot cancel a running conversion.
+ probe(input){
+  return new Promise(resolve=>{
+   let child,err='';try{child=spawn(this.binary,['-hide_banner','-nostdin','-protocol_whitelist','file,pipe,data','-i',input],{windowsHide:true,stdio:['ignore','ignore','pipe']})}catch(e){resolve(null);return}
+   const timer=setTimeout(()=>child.kill(),20000);
+   child.stderr.on('data',b=>{err=(err+b.toString()).slice(-262144)});
+   child.once('error',()=>{clearTimeout(timer);resolve(null)});
+   child.once('close',()=>{clearTimeout(timer);resolve(parseProbe(err))});
+  });
+ }
+ extractSubtitle(input,n){
+  return new Promise(resolve=>{
+   n=Math.max(0,Math.min(63,parseInt(n,10)||0));
+   fs.mkdirSync(this.cache,{recursive:true});
+   const out=path.join(this.cache,'sub-'+crypto.randomBytes(6).toString('hex')+'.srt');
+   let child;try{child=spawn(this.binary,['-hide_banner','-nostdin','-y','-loglevel','error','-protocol_whitelist','file,pipe,data','-i',input,'-map','0:s:'+n,'-f','srt',out],{windowsHide:true,stdio:'ignore'})}catch(e){resolve(null);return}
+   const timer=setTimeout(()=>child.kill(),60000);
+   const done=()=>{clearTimeout(timer);let t=null;try{t=fs.readFileSync(out,'utf8')}catch{}try{fs.unlinkSync(out)}catch{}resolve(t&&t.trim()?t:null)};
+   child.once('error',done);child.once('close',done);
+  });
+ }
  clear(){this.cancel();try{fs.rmSync(this.cache,{recursive:true,force:true});fs.mkdirSync(this.cache,{recursive:true});return true}catch{return false}}
 }
-module.exports={OfflineEngine,extensions};
+function parseProbe(text){
+ const res={duration:0,fps:0,audio:[],subs:[],chapters:[]};
+ const d=/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(text);if(d)res.duration=(+d[1])*3600+(+d[2])*60+parseFloat(d[3]);
+ let cur=null,inMeta=false,ch=null;
+ for(const line of String(text).split(/\r?\n/)){
+  let m;
+  if((m=/^\s*Stream #\d+:\d+(?:\[[^\]]*\])?(?:\(([^)]*)\))?[^:]*:\s*(Video|Audio|Subtitle):\s*([\w\-]+)(.*)$/.exec(line))){
+   ch=null;const kind=m[2],lang=(m[1]&&m[1]!=='und')?m[1]:'',codec=m[3],rest=m[4]||'';
+   if(kind==='Audio'){const c=/,\s*(mono|stereo|5\.1(?:\([^)]*\))?|7\.1|2\.1|quad|\d+ channels)/.exec(rest);cur={n:res.audio.length,lang,title:'',codec,ch:c?c[1].replace(/\(.*\)/,''):'',def:/\(default\)/.test(line)};res.audio.push(cur)}
+   else if(kind==='Subtitle'){cur={n:res.subs.length,lang,title:'',codec,text:!/dvd_subtitle|hdmv_pgs|dvb_subtitle|xsub|pgssub/.test(codec),def:/\(default\)/.test(line)};res.subs.push(cur)}
+   else{cur=null;if(!res.fps&&!/attached pic/.test(line)){const f=/,\s*([\d.]+)\s*fps/.exec(rest);if(f)res.fps=parseFloat(f[1])}}
+   continue;
+  }
+  if((m=/^\s*Chapter #\d+:\d+:\s*start\s*([\d.]+),\s*end\s*([\d.]+)/.exec(line))){ch={start:parseFloat(m[1]),end:parseFloat(m[2]),title:''};res.chapters.push(ch);cur=null;continue}
+  if((m=/^\s+title\s*:\s*(.*)$/.exec(line))){const t=m[1].trim().slice(0,120);if(ch&&!ch.title)ch.title=t;else if(cur&&!cur.title)cur.title=t;continue}
+ }
+ return res;
+}
+module.exports={OfflineEngine,extensions,parseProbe};
