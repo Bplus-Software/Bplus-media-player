@@ -170,6 +170,12 @@ public class UiRenderTest {
   }
 
   @Test
+  public void aboutPage() throws Exception {
+    a.settings("about");
+    render("80-about-ar", 786, 2900);
+  }
+
+  @Test
   public void settings() throws Exception {
     a.settings("main");
     render("06-settings-native", 786, 1704);
