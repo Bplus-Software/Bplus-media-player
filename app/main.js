@@ -73,7 +73,8 @@ async function fetchLatestReleaseOne(pre){
   var lastErr='GitHub API: HTTP '+r.status;
  }catch(e){var lastErr='GitHub API: '+String(e&&e.message||e)}
  // 2) Atom feed: plain XML over github.com, no redirect semantics involved.
- try{
+ // Stable mode skips the feed: it also lists pre-releases. releases/latest (step 3) only follows stable ones.
+ if(pre)try{
   const rA=await nf()('https://github.com/'+UPD_REPO+'/releases.atom',{headers:ua,signal:T()});
   if(rA.ok){
    const xml=await rA.text();
@@ -137,7 +138,9 @@ async function finishInstall(setupPath){
    buttons:en?['Install now and close B+','Later']:['تثبيت الآن وإغلاق B+','لاحقًا'],defaultId:1,cancelId:1});
   if(r.response!==0)return 'later';
  }
- try{const{spawn}=require('child_process');const c=spawn(setupPath,[],{detached:true,stdio:'ignore'});c.unref();app.quit();return 'started'}catch(err){return 'error'}
+ try{const{spawn}=require('child_process');const c=spawn(setupPath,[],{detached:true,stdio:'ignore'});
+  // Quit only once the installer process really started; a spawn failure arrives as an async 'error' event.
+  return await new Promise(res=>{c.once('error',()=>res('error'));c.once('spawn',()=>{c.unref();res('started');app.quit()})})}catch(err){return 'error'}
 }
 ipcMain.handle('update:install',async(e,setupPath)=>finishInstall(setupPath));
 ipcMain.handle('update:prompt',async(e,info)=>{
