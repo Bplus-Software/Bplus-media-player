@@ -131,20 +131,92 @@ final class MobileSettings {
         files();
         break;
       case "about":
-        {
-          LinearLayout c = card("B+ Media Player");
-          c.addView(a.text("B+ " + BuildConfig.VERSION_NAME + " · Android", 19, a.ink));
-          note(
-              t(
-                  "مشغل محلي. ملفاتك لا تُرفع إلى أي جهة.",
-                  "Local playback. Your files are not uploaded."));
-          a.settingButton(c, t("التراخيص والمكونات", "Licenses and components"), a::licenses);
-          break;
-        }
+        about();
+        break;
     }
     a.spacer(page, 14);
     a.settingButton(page, t("رجوع للمكتبة", "Back to library"), a::showLibrary);
     a.bottomNav("settings");
+  }
+
+  void cnote(LinearLayout c, String text, boolean ltr) {
+    TextView v = a.text(text, 13, a.muted);
+    v.setPadding(0, a.dp(8), 0, a.dp(2));
+    if (ltr) {
+      v.setTextDirection(View.TEXT_DIRECTION_LTR);
+      v.setGravity(a.english() ? Gravity.START : Gravity.END);
+    }
+    c.addView(v);
+  }
+
+  void about() {
+    LinearLayout c = card("B+ Media Player");
+    c.addView(a.text("B+ " + BuildConfig.VERSION_NAME + " · Android", 19, a.ink));
+    cnote(
+        c,
+        t(
+            "مشغل محلي. ملفاتك لا تُرفع إلى أي جهة.",
+            "Local playback. Your files are not uploaded."),
+        false);
+    cnote(c, t("تم تطوير البرنامج بواسطة", "Developed by"), false);
+    TextView who = a.text("Basem Helmy · أبو عمر", 16, a.ink);
+    who.setTextDirection(View.TEXT_DIRECTION_LOCALE);
+    c.addView(who);
+    cnote(c, "basem.sadoun@gmail.com", true);
+    cnote(
+        c,
+        t(
+            "الرجاء الدعاء لوالدي (حلمي سعدون) بالرحمة والمغفرة",
+            "Please pray for my father (Helmy Sadoun) for mercy and forgiveness"),
+        false);
+    a.spacer(c, 6);
+    a.settingButton(c, t("التراخيص والمكونات", "Licenses and components"), a::licenses);
+
+    LinearLayout apps = card(t("برامجي", "My apps"));
+    String win = t("ويندوز", "Windows");
+    String and = t("أندرويد", "Android");
+    String sep = " · ";
+    appRow(apps, "B+ Media Player", win + sep + and, true);
+    appRow(apps, "B+ Offline Share", win + sep + and, false);
+    appRow(apps, "B+ Windows Tweaks", win, false);
+    appRow(apps, "B+ CAD Tools", win, false);
+
+    LinearLayout contact = card(t("تواصل", "Contact"));
+    a.settingButton(
+        contact, t("راسلني عبر البريد", "Email me"), () -> link("mailto:basem.sadoun@gmail.com"));
+    a.settingButton(
+        contact,
+        t("صفحتي على فيسبوك", "Facebook page"),
+        () -> link("https://www.facebook.com/share/1Dc1WUNHUF/"));
+    a.settingButton(
+        contact,
+        t("قناتي على يوتيوب", "YouTube channel"),
+        () -> link("https://youtube.com/@basem.sadoun"));
+  }
+
+  void appRow(LinearLayout c, String name, String platforms, boolean current) {
+    LinearLayout r = a.col();
+    r.setPadding(0, a.dp(10), 0, a.dp(10));
+    TextView n = a.text(name, 15, a.ink);
+    n.setTextDirection(View.TEXT_DIRECTION_LTR);
+    n.setGravity(a.english() ? Gravity.START : Gravity.END);
+    r.addView(n);
+    String line = current ? platforms + " · " + t("هذا التطبيق", "this app") : platforms;
+    r.addView(a.text(line, 12, a.muted));
+    c.addView(r);
+    a.rule(c);
+  }
+
+  void link(String url) {
+    try {
+      android.content.Intent i =
+          new android.content.Intent(
+              android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url));
+      i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+      a.startActivity(i);
+    } catch (Exception e) {
+      a.toast(t("تعذر فتح الرابط", "Could not open the link"));
+    }
   }
 
   void navigation(LinearLayout container, String section) {

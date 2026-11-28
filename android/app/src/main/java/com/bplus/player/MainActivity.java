@@ -558,7 +558,7 @@ public class MainActivity extends Activity {
       TextView note =
           text(
               tr(
-                  "أضف المجلدات اللي تحب تظهر في مكتبتك.",
+                  "أضف المجلدات التي تريد ظهورها في مكتبتك.",
                   "Choose the folders you want in your library."),
               14,
               muted);
@@ -599,7 +599,7 @@ public class MainActivity extends Activity {
         hero.addView(shade, new FrameLayout.LayoutParams(-1, -1));
         LinearLayout content = col();
         content.setPadding(dp(16), dp(16), dp(16), dp(16));
-        content.addView(text(tr("كمّل من مكان ما وقفت", "Continue watching"), 12, 0xffccd9e5));
+        content.addView(text(tr("أكمل من حيث توقفت", "Continue watching"), 12, 0xffccd9e5));
         TextView name = text(displayName(recent.name), 18, Color.WHITE);
         oneLine(name);
         content.addView(name);
@@ -608,7 +608,7 @@ public class MainActivity extends Activity {
         content.addView(pos);
         spacer(content, 8);
         TextView resume =
-            actionButton(tr("كمّل المشاهدة", "Continue"), true, () -> openLibraryTrack(recent));
+            actionButton(tr("أكمل المشاهدة", "Continue"), true, () -> openLibraryTrack(recent));
         content.addView(resume, new LinearLayout.LayoutParams(dp(150), dp(44)));
         hero.addView(content, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
         list.addView(hero, new LinearLayout.LayoutParams(-1, dp(208)));
@@ -656,7 +656,7 @@ public class MainActivity extends Activity {
         TextView empty =
             text(
                 tr(
-                    filter.equals("favorites") ? "مفضلتك لسه فاضية" : "ملفاتك هتظهر هنا",
+                    filter.equals("favorites") ? "قائمة المفضلة فارغة بعد" : "ستظهر ملفاتك هنا",
                     filter.equals("favorites") ? "No favorites yet" : "Your files belong here"),
                 18,
                 ink);
@@ -665,7 +665,7 @@ public class MainActivity extends Activity {
         TextView hint =
             text(
                 tr(
-                    "افتح ملف أو أضف مجلد من موبايلك.",
+                    "افتح ملفًا أو أضف مجلدًا من هاتفك.",
                     "Open a file or add a folder from your phone."),
                 13,
                 muted);
@@ -676,7 +676,7 @@ public class MainActivity extends Activity {
       spacer(list, 16);
       list.addView(
           actionButton(
-              tr("افتح ملف من الموبايل", "Open a file from your phone"),
+              tr("افتح ملفًا من الهاتف", "Open a file from your phone"),
               false,
               () -> pick(100, "*/*")),
           new LinearLayout.LayoutParams(-1, dp(48)));
@@ -888,7 +888,7 @@ public class MainActivity extends Activity {
                 else openLibraryTrack(t);
               } else if (n == 1) {
                 s.queue.add(t);
-                toast(tr("اتضاف للقائمة", "Added to queue"));
+                toast(tr("تمت الإضافة إلى القائمة", "Added to queue"));
               } else {
                 ArrayList<Track> a = q ? s.queue : library();
                 int i = -1;
@@ -1295,7 +1295,7 @@ public class MainActivity extends Activity {
       ((TextView) topBar.getChildAt(0)).setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
       LinearLayout heading = row();
       heading.setPadding(dp(20), dp(4), dp(20), dp(8));
-      TextView now = text(tr("بيشتغل دلوقتي", "Now playing"), 23, ink);
+      TextView now = text(tr("قيد التشغيل الآن", "Now playing"), 23, ink);
       now.setTypeface(font, Typeface.BOLD);
       heading.addView(now, new LinearLayout.LayoutParams(0, -2, 1));
       heading.addView(iconButton("queue", tr("قائمة التشغيل", "Queue"), this::queue));
@@ -1399,7 +1399,7 @@ public class MainActivity extends Activity {
       spacer(audio, 12);
       rule(audio);
       spacer(audio, 12);
-      TextView next = text(tr("بعد كده", "Up next"), 18, ink);
+      TextView next = text(tr("التالي في القائمة", "Up next"), 18, ink);
       audio.addView(next);
       Track upcoming = s.index + 1 < s.queue.size() ? s.queue.get(s.index + 1) : null;
       TextView nextName =
@@ -2651,7 +2651,7 @@ public class MainActivity extends Activity {
     String ar = "تحديث B+", en = "Update B+";
     switch (phase) {
       case "checking":
-        ar = "بندور على تحديث";
+        ar = "جارٍ البحث عن تحديث";
         en = "Checking for updates";
         break;
       case "current":
@@ -2663,7 +2663,7 @@ public class MainActivity extends Activity {
         en = "Downloading update";
         break;
       case "verifying":
-        ar = "بنتأكد من أمان النسخة";
+        ar = "جارٍ التحقق من سلامة النسخة";
         en = "Verifying update";
         break;
       case "ready":
@@ -2679,11 +2679,11 @@ public class MainActivity extends Activity {
         en = "Opening Android installer";
         break;
       case "wifi":
-        ar = "التنزيل مستني Wi-Fi";
+        ar = "التنزيل بانتظار Wi-Fi";
         en = "Waiting for Wi-Fi";
         break;
       case "confirm":
-        ar = "أكد التثبيت في أندرويد";
+        ar = "أكّد التثبيت في أندرويد";
         en = "Confirm installation in Android";
         break;
       case "installed":
@@ -2691,7 +2691,7 @@ public class MainActivity extends Activity {
         en = "Update installed";
         break;
       case "error":
-        ar = "التحديث ما كملش";
+        ar = "لم يكتمل التحديث";
         en = "Update interrupted";
         break;
     }
@@ -2716,12 +2716,12 @@ public class MainActivity extends Activity {
             : phase.equals("error")
                 ? UpdateEngine.status
                 : tr(
-                    "من GitHub. بيتحقق من توقيع التطبيق قبل التثبيت.",
+                    "من GitHub. يجري التحقق من توقيع التطبيق قبل التثبيت.",
                     "From GitHub. App signature is checked before installation."));
     updateNotes.setText(
         UpdateEngine.releaseNotes.isEmpty()
             ? tr(
-                "تفاصيل النسخة الجديدة هتظهر هنا قبل فتح المثبّت.",
+                "ستظهر تفاصيل النسخة الجديدة هنا قبل فتح المثبّت.",
                 "New release details appear here before the installer opens.")
             : UpdateEngine.releaseNotes);
     updateAction.setText(
@@ -2739,6 +2739,9 @@ public class MainActivity extends Activity {
 
   String rowIcon(String label) {
     String v = label.toLowerCase(Locale.ROOT);
+    if (v.contains("بريد") || v.contains("email")) return "mail";
+    if (v.contains("فيسبوك") || v.contains("facebook")) return "facebook";
+    if (v.contains("يوتيوب") || v.contains("youtube")) return "youtube";
     if (v.contains("إعدادات") || v.contains("settings")) return "gear";
     if (v.contains("a-b")
         || v.contains("بداية a")

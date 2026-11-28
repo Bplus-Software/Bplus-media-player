@@ -86,6 +86,27 @@ public class PlayerIcon extends Drawable {
       case "down":
         line(c, 5, 10, 12, 17, 19, 10);
         break;
+      case "mail":
+        rect(c, 3, 5, 21, 19, 3);
+        line(c, 4, 7, 12, 13, 20, 7);
+        break;
+      case "facebook":
+        c.drawCircle(12, 12, 9.5f, p);
+        line(c, 14.5f, 21, 14.5f, 12.5f);
+        line(c, 14.5f, 12.5f, 17, 12.5f);
+        line(c, 14.5f, 12.5f, 14.5f, 9.5f);
+        c.drawArc(11.5f, 6, 17.5f, 12, 180, 90, false, p);
+        line(c, 11.5f, 12.5f, 14.5f, 12.5f);
+        break;
+      case "youtube":
+        rect(c, 2.5f, 5.5f, 21.5f, 18.5f, 4.5f);
+        Path tri = new Path();
+        tri.moveTo(10, 9);
+        tri.lineTo(15.5f, 12);
+        tri.lineTo(10, 15);
+        tri.close();
+        c.drawPath(tri, p);
+        break;
       case "download":
         line(c, 12, 3, 12, 16);
         line(c, 7, 11, 12, 16, 17, 11);
