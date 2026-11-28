@@ -241,6 +241,16 @@ function setPureFs(on) {
   pureFs = on;
   document.body.classList.toggle('fs-pure', on);
   if (!on) document.body.classList.remove('fs-peek');
+  document.body.classList.remove('fs-pl-open');
+}
+/* Playlist: in clean fullscreen it is a drawer over the video (own state), otherwise the normal side panel. */
+function togglePlaylist() {
+  if (pureFs && document.fullscreenElement) {
+    const open = document.body.classList.toggle('fs-pl-open');
+    if (open) playlistEl.classList.remove('hidden');
+    return;
+  }
+  playlistEl.classList.toggle('hidden');
 }
 function togglePureFullscreen() {
   const en = window.bplusPrefs?.language === 'en';
@@ -906,7 +916,7 @@ async function searchSubtitle() {
 }
 bSubVis.onclick = toggleSubtitleVisible;
 $('b-snap').onclick = takeSnapshot;
-$('b-pl').onclick = () => playlistEl.classList.toggle('hidden');
+$('b-pl').onclick = () => togglePlaylist();
 $('tb-pin').onclick = async () => {
   const P = window.BPLUS_SETTINGS && window.BPLUS_SETTINGS.prefs;
   const on = await window.bplus.setAlwaysOnTop(!(P && P.alwaysOnTop));
@@ -1052,7 +1062,7 @@ $('tb-menu').onclick = (ev) => {
     popItem(c, L('تحميل ملف ترجمة...', 'Load subtitles...'), 'Ctrl+L', () => window.bplus.openSubtitleDialog(), { icon: 'm-sub' });
     popItem(c, L('إظهار / إخفاء الترجمة', 'Show / hide subtitles'), 'Ctrl+T', toggleSubtitleVisible, { icon: 'm-eye' });
     popSep(c);
-    popItem(c, L('قائمة التشغيل', 'Playlist'), 'Ctrl+P', () => playlistEl.classList.toggle('hidden'), { icon: 'm-list' });
+    popItem(c, L('قائمة التشغيل', 'Playlist'), 'Ctrl+P', () => togglePlaylist(), { icon: 'm-list' });
     popItem(c, L('ملء الشاشة', 'Fullscreen'), kh('shortcutFsCycle','Enter'), toggleFullscreen, { icon: 'm-full' });
     popItem(c, L('ملء الشاشة بدون قوائم', 'Clean fullscreen'), '\u2066' + kh('shortcutFsCycle','Enter') + ' ×2\u2069', togglePureFullscreen, { icon: 'm-clean' });
     popSep(c);
@@ -1086,7 +1096,7 @@ $('video-wrap').addEventListener('contextmenu', (e) => {
     popItem(c, L('تحميل ترجمة...', 'Load subtitles...'), 'Ctrl+L', () => window.bplus.openSubtitleDialog(), { icon: 'm-sub' });
     popItem(c, L('لقطة شاشة', 'Snapshot'), null, takeSnapshot, { icon: 'm-cam' });
     popSep(c);
-    popItem(c, L('قائمة التشغيل', 'Playlist'), null, () => playlistEl.classList.toggle('hidden'), { icon: 'm-list' });
+    popItem(c, L('قائمة التشغيل', 'Playlist'), null, () => togglePlaylist(), { icon: 'm-list' });
     popItem(c, L('ملء الشاشة', 'Fullscreen'), kh('shortcutFsCycle','Enter'), toggleFullscreen, { icon: 'm-full' });
     popItem(c, L('ملء الشاشة بدون قوائم', 'Clean fullscreen'), '\u2066' + kh('shortcutFsCycle','Enter') + ' ×2\u2069', togglePureFullscreen, { icon: 'm-clean' });
     popSep(c);
@@ -1111,7 +1121,7 @@ document.addEventListener('keydown', (e) => {
   if (ctrl && e.key.toLowerCase() === 'o') { e.preventDefault(); window.bplus.openFiles(); return; }
   if (ctrl && e.key.toLowerCase() === 'l') { e.preventDefault(); window.bplus.openSubtitleDialog(); return; }
   if (ctrl && e.key.toLowerCase() === 't') { e.preventDefault(); toggleSubtitleVisible(); return; }
-  if (ctrl && e.key.toLowerCase() === 'p') { e.preventDefault(); playlistEl.classList.toggle('hidden'); return; }
+  if (ctrl && e.key.toLowerCase() === 'p') { e.preventDefault(); togglePlaylist(); return; }
   if (e.key === 'Delete' && plSel >= 0 && playlist[plSel] && !(e.target && /INPUT|TEXTAREA/.test(e.target.tagName))) { e.preventDefault(); if (e.shiftKey) trashAt(plSel); else removeAt(plSel); return; }
   if (ctrl && e.key === 'ArrowUp') { e.preventDefault(); stepRate(1); return; }
   if (ctrl && e.key === 'ArrowDown') { e.preventDefault(); stepRate(-1); return; }
@@ -1160,7 +1170,7 @@ window.bplus.onMenuAction((a) => {
     case 'faster': stepRate(1); break;
     case 'slower': stepRate(-1); break;
     case 'subtitle-toggle': toggleSubtitleVisible(); break;
-    case 'playlist-toggle': playlistEl.classList.toggle('hidden'); break;
+    case 'playlist-toggle': togglePlaylist(); break;
     case 'fullscreen': toggleFullscreen(); break;
   }
 });
