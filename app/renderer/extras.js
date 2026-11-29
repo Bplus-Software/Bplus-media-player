@@ -370,10 +370,11 @@
     const q = document.getElementById('quick-av'); if (q) q.hidden = true;
     const sp = document.getElementById('speed-pop'); if (sp) sp.remove();
     const el = document.createElement('div'); el.id = 'sleep-pop'; el.dir = document.documentElement.dir || 'rtl';
-    el.innerHTML = '<div class="sl-t"></div><div class="sl-v"></div><div class="sl-chips"><button type="button" class="c-movie"></button><button type="button" class="c-list"></button></div>' +
+    el.innerHTML = '<div class="sl-t"></div><div class="sl-v"></div><div class="sl-chips"><button type="button" class="c-movie"></button><button type="button" class="c-list"></button></div><div class="sl-sw"><span class="sl-swl"></span><button type="button" role="switch" aria-checked="false" class="sl-switch"><i></i></button></div><div class="sl-sep"></div><div class="sl-note"></div>' +
       '<input type="range" min="0" max="120" step="1" value="0"><div class="sl-marks" dir="ltr"><span>0</span><span>30</span><span>60</span><span>90</span><span>120</span></div>' +
-      '<div class="sl-foot"><span class="sl-rem"></span><div class="sl-sw"><span class="sl-swl"></span><button type="button" role="switch" aria-checked="false" class="sl-switch"><i></i></button></div></div>';
+      '<div class="sl-foot"><span class="sl-rem"></span></div>';
     el.querySelector('.sl-t').textContent = L('إيقاف الكمبيوتر', 'Shut down the computer');
+    el.querySelector('.sl-note').textContent = L('يبدأ المؤقت من اللحظة الحالية', 'The timer starts from the current moment');
     const movie = el.querySelector('.c-movie'), list = el.querySelector('.c-list'), range = el.querySelector('input'), rem = el.querySelector('.sl-rem'), sw = el.querySelector('.sl-switch');
     movie.textContent = L('بعد انتهاء هذا الفيلم', 'After this movie'); list.textContent = L('بعد انتهاء قائمة التشغيل', 'After the playlist');
     rem.innerHTML = L('متبقٍ ', 'Remaining ') + '<b dir="ltr"></b>';

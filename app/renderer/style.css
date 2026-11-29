@@ -366,10 +366,10 @@ html:fullscreen body.fs-pure.fs-cursor #video-wrap, html:fullscreen body.fs-pure
 #sleep-pop.ptr::after{content:'';position:absolute;bottom:-8px;left:calc(var(--ax) - 8px);width:14px;height:14px;background:var(--panel);border-right:1px solid var(--panel-border);border-bottom:1px solid var(--panel-border);transform:rotate(45deg);pointer-events:none}
 #sleep-pop .sl-t{font-size:13px}
 #sleep-pop .sl-v{color:var(--accent);font-size:15px;margin:2px 0 6px;min-height:20px}
-#sleep-pop .sl-chips{display:flex;gap:8px;margin:8px 0}
+#sleep-pop .sl-chips{display:flex;gap:8px;margin:10px 0 0}
 #sleep-pop .sl-chips button{flex:1 1 0;min-width:0;white-space:nowrap;padding:5px 4px;background:#393939;border:1px solid #555;color:#ccc;border-radius:3px;font:inherit;font-size:12px;cursor:pointer}
 #sleep-pop .sl-chips button.on{border-color:var(--accent);color:var(--accent)}
-#sleep-pop input[type=range]{width:100%;margin:12px 0 0;display:block;direction:ltr;box-sizing:border-box;accent-color:var(--accent);height:4px;cursor:pointer}
+#sleep-pop input[type=range]{width:100%;margin:10px 0 0;display:block;direction:ltr;box-sizing:border-box;accent-color:var(--accent);height:4px;cursor:pointer}
 #sleep-pop .sl-marks{display:flex;justify-content:space-between;direction:ltr;font-size:10px;color:var(--text-faint,#999);margin:4px 7px 0}
 #sleep-pop .sl-marks span{width:0;display:flex;justify-content:center;overflow:visible}
 #sleep-pop .sl-foot{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:10px;font-size:12px;color:var(--text-faint,#aaa)}
@@ -404,3 +404,12 @@ body.mini #seek-wrap{margin:2px 10px 2px}
 #b-off.armed:hover{background:none}
 #b-off.armed-ok{color:#4cc46a}
 #b-off.armed-ok:hover{background:var(--hover)}
+.about-app{background:none;border-left:0;border-right:0;border-top:0;width:100%;color:inherit;font-family:inherit;cursor:pointer;text-align:start}
+.about-app:hover{background:var(--hover)}
+.about-app-name::after{content:' \2197';color:var(--text-faint);font-size:11px}
+#sleep-pop .sl-sep{height:1px;background:var(--panel-border);margin:12px 0 10px}
+#sleep-pop .sl-note{font-size:12px;color:var(--text-faint,#aaa)}
+#sleep-pop .sl-chips+.sl-sw{margin-top:12px}
+#sleep-pop .sl-foot{margin-top:8px}
+#sleep-pop .sl-v{display:none}
+#sleep-pop .sl-t{margin-bottom:2px}
