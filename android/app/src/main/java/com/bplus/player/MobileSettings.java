@@ -149,6 +149,8 @@ final class MobileSettings {
     c.addView(v);
   }
 
+  static final String GH = "https://github.com/Bplus-Software/";
+
   void about() {
     LinearLayout c = card("B+ Media Player");
     c.addView(a.text("B+ " + BuildConfig.VERSION_NAME + " · Android", 19, a.ink));
@@ -176,12 +178,14 @@ final class MobileSettings {
     String win = t("ويندوز", "Windows");
     String and = t("أندرويد", "Android");
     String sep = " · ";
-    appRow(apps, "B+ Media Player", win + sep + and, true);
-    appRow(apps, "B+ Offline Share", win + sep + and, false);
-    appRow(apps, "B+ Windows Tweaks", win, false);
-    appRow(apps, "B+ CAD Tools", win, false);
+    appRow(apps, "B+ Media Player", win + sep + and, true, GH + "Bplus-media-player");
+    appRow(apps, "B+ Offline Share", win + sep + and, false, GH + "Bplus-Offline-Share");
+    appRow(apps, "B+ Windows Tweaks", win, false, GH + "Bplus-windows-tweaks");
+    appRow(apps, "B+ CAD Tools", win, false, GH + "Bplus-Cad-Tools");
 
     LinearLayout contact = card(t("تواصل", "Contact"));
+    a.settingButton(
+        contact, t("صفحتي على جيت هب", "GitHub page"), () -> link("https://github.com/Bplus-Software"));
     a.settingButton(
         contact, t("راسلني عبر البريد", "Email me"), () -> link("mailto:basem.sadoun@gmail.com"));
     a.settingButton(
@@ -194,15 +198,21 @@ final class MobileSettings {
         () -> link("https://youtube.com/@basem.sadoun"));
   }
 
-  void appRow(LinearLayout c, String name, String platforms, boolean current) {
-    LinearLayout r = a.col();
+  void appRow(LinearLayout c, String name, String platforms, boolean current, String url) {
+    LinearLayout r = a.row();
     r.setPadding(0, a.dp(10), 0, a.dp(10));
+    LinearLayout text = a.col();
     TextView n = a.text(name, 15, a.ink);
     n.setTextDirection(View.TEXT_DIRECTION_LTR);
     n.setGravity(a.english() ? Gravity.START : Gravity.END);
-    r.addView(n);
+    text.addView(n);
     String line = current ? platforms + " · " + t("هذا التطبيق", "this app") : platforms;
-    r.addView(a.text(line, 12, a.muted));
+    text.addView(a.text(line, 12, a.muted));
+    r.addView(text, new LinearLayout.LayoutParams(0, -2, 1));
+    TextView arrow = a.text(a.english() ? "›" : "‹", 22, a.muted);
+    arrow.setGravity(Gravity.CENTER);
+    r.addView(arrow, new LinearLayout.LayoutParams(a.dp(32), a.dp(44)));
+    r.setOnClickListener(v -> link(url));
     c.addView(r);
     a.rule(c);
   }

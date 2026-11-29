@@ -2739,6 +2739,7 @@ public class MainActivity extends Activity {
 
   String rowIcon(String label) {
     String v = label.toLowerCase(Locale.ROOT);
+    if (v.contains("جيت هب") || v.contains("github")) return "github";
     if (v.contains("بريد") || v.contains("email")) return "mail";
     if (v.contains("فيسبوك") || v.contains("facebook")) return "facebook";
     if (v.contains("يوتيوب") || v.contains("youtube")) return "youtube";
