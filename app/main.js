@@ -121,7 +121,7 @@ async function downloadUpdate(info){
  }catch(err){updDownloading=false;const msg=String(err&&err.message||err);updState={phase:'idle',received:0,total:0,version:'',path:'',ctl:null};if(msg==='CANCELED'){log('canceled by user (partial file kept for resume)');return{status:'canceled'}}log('FAILED '+msg);return{status:'error',message:msg,logPath:lp}}
 }
 ipcMain.handle('update:download',async(e,info)=>downloadUpdate(info));
-const ABOUT_LINKS={mail:'mailto:basem.sadoun@gmail.com',facebook:'https://www.facebook.com/share/1Dc1WUNHUF/',youtube:'https://youtube.com/@basem.sadoun'};
+const ABOUT_LINKS={mail:'mailto:basem.sadoun@gmail.com',facebook:'https://www.facebook.com/share/1Dc1WUNHUF/',youtube:'https://youtube.com/@basem.sadoun',github:'https://github.com/Bplus-Software',app0:'https://github.com/Bplus-Software/Bplus-media-player',app1:'https://github.com/Bplus-Software/Bplus-Offline-Share',app2:'https://github.com/Bplus-Software/Bplus-windows-tweaks',app3:'https://github.com/Bplus-Software/Bplus-Cad-Tools',app4:'https://github.com/Bplus-Software/Bplus-Downloader'};
 ipcMain.handle('about:open',(e,key)=>{const u=Object.prototype.hasOwnProperty.call(ABOUT_LINKS,key)?ABOUT_LINKS[key]:null;return u?shell.openExternal(u):false});
 ipcMain.handle('update:open-page',()=>shell.openExternal('https://github.com/'+UPD_REPO+'/releases/latest'));
 ipcMain.handle('update:cancel',()=>{if(updState.ctl){updState.ctl.abort();return true}return false});
