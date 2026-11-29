@@ -86,6 +86,13 @@ public class PlayerIcon extends Drawable {
       case "down":
         line(c, 5, 10, 12, 17, 19, 10);
         break;
+      case "github":
+        c.drawCircle(7, 6, 2.2f, p);
+        c.drawCircle(7, 18, 2.2f, p);
+        c.drawCircle(17, 9, 2.2f, p);
+        line(c, 7, 8.2f, 7, 15.8f);
+        line(c, 17, 11.2f, 17, 12, 15, 14, 9, 14.5f);
+        break;
       case "mail":
         rect(c, 3, 5, 21, 19, 3);
         line(c, 4, 7, 12, 13, 20, 7);
