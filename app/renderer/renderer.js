@@ -330,13 +330,13 @@ const bAutoHide = $('b-autohide');
 function syncAutoHideBtn() {
   const on = !!window.bplusPrefs?.autoHideBar;
   bAutoHide.classList.toggle('on', on); bAutoHide.classList.toggle('off', !on);
-  bAutoHide.title = on ? L('إخفاء شريط التحكم تلقائيًا أثناء التشغيل: تشغيل', 'Auto-hide control bar while playing: on') : L('إخفاء شريط التحكم تلقائيًا أثناء التشغيل: إيقاف', 'Auto-hide control bar while playing: off');
+  bAutoHide.title = on ? L('إخفاء الشريطين العلوي والسفلي تلقائيًا أثناء التشغيل: تشغيل', 'Auto-hide the top and bottom bars while playing: on') : L('إخفاء الشريطين العلوي والسفلي تلقائيًا أثناء التشغيل: إيقاف', 'Auto-hide the top and bottom bars while playing: off');
 }
 bAutoHide.addEventListener('click', () => {
   window.bplusPrefs.autoHideBar = !window.bplusPrefs.autoHideBar;
   window.BPLUS_SETTINGS?.save?.();
   syncAutoHideBtn(); curWake();
-  showOsd(window.bplusPrefs.autoHideBar ? L('إخفاء الشريط تلقائيًا: تشغيل', 'Auto-hide bar: on') : L('إخفاء الشريط تلقائيًا: إيقاف', 'Auto-hide bar: off'));
+  showOsd(window.bplusPrefs.autoHideBar ? L('إخفاء الشريطين تلقائيًا: تشغيل', 'Auto-hide bars: on') : L('إخفاء الشريطين تلقائيًا: إيقاف', 'Auto-hide bars: off'));
 });
 document.addEventListener('mousemove', curWake);
 document.addEventListener('mousedown', curWake);
