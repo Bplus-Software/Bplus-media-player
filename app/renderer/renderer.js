@@ -177,7 +177,16 @@ player.addEventListener('pause',savePosition);window.addEventListener('beforeunl
 let playbackSerial=0;
 const prep=document.createElement('div');prep.id='media-preparation';prep.hidden=true;prep.innerHTML='<strong></strong><span></span><button type="button">إلغاء</button>';document.getElementById('video-wrap').append(prep);
 prep.querySelector('button').onclick=()=>{playbackSerial++;window.bplus.cancelPreparation();prep.hidden=true;};
-window.bplus.onPreparation(info=>{if(info.state==='idle'){prep.hidden=true;return}prep.hidden=false;prep.querySelector('button').textContent=L('إلغاء','Cancel');prep.querySelector('strong').textContent=window.bplusPrefs?.language==='en'?'Preparing for playback locally':'تجهيز الملف للتشغيل على جهازك';prep.querySelector('span').textContent=info.name+' · '+fmt(info.seconds||0);});
+prep.querySelector('span').insertAdjacentHTML('afterend','<div class="prep-bar"><i></i></div><em class="prep-info" dir="auto"></em><small class="prep-mode"></small>');
+window.bplus.onPreparation(info=>{if(info.state==='idle'){prep.hidden=true;return}const en=window.bplusPrefs?.language==='en';prep.hidden=false;prep.querySelector('button').textContent=L('إلغاء','Cancel');
+ const bar=prep.querySelector('.prep-bar'),fill=bar.firstChild,inf=prep.querySelector('.prep-info'),md=prep.querySelector('.prep-mode');
+ prep.querySelector('strong').textContent=info.state==='probing'?L('جارٍ فحص الملف','Reading the file'):L('تجهيز الملف للتشغيل على جهازك','Preparing for playback locally');
+ prep.querySelector('span').textContent=info.name||'';
+ if(info.state==='converting'&&info.total>0){const p=Math.max(0,Math.min(100,info.seconds/info.total*100));bar.classList.remove('wait');fill.style.width=p.toFixed(1)+'%';
+  let t=Math.round(p)+'%';if(info.speed>0.05){const left=(info.total-info.seconds)/info.speed;t+='  ·  '+L('المتبقي نحو ','About ')+'\u2066'+fmt(Math.max(1,Math.round(left)))+'\u2069'+L('',' left');}
+  inf.textContent=t;md.textContent=info.mode==='copy'?L('إعادة تغليف سريعة، الصورة لا تتغير','Fast repackaging, the picture is not changed'):info.mode==='encode'?L('إعادة ترميز الفيديو، قد تستغرق وقتًا أطول لهذا النوع من الملفات','Re-encoding the video, this can take longer for this kind of file'):'';}
+ else{bar.classList.add('wait');fill.style.width='';inf.textContent='';md.textContent='';}
+});
 function mediaFailure(code){const en=window.bplusPrefs?.language==='en';const messages={ENGINE_MISSING:en?'Offline decoder is missing. Reinstall B+.':'محرك التشغيل غير موجود. أعد تثبيت B+.',DISK_FULL:en?'Not enough free disk space for preparation.':'المساحة غير كافية لتجهيز الملف.',NO_READABLE_STREAM:en?'No readable media stream. The file may be damaged or protected.':'تعذر قراءة الوسائط. قد يكون الملف تالفًا أو محميًا.',CONVERSION_FAILED:en?'This file could not be prepared. The codec may be unsupported, damaged or protected.':'تعذر تجهيز الملف. قد يكون الترميز غير مدعوم أو الملف تالفًا أو محميًا.'};return messages[code]||(en?'Could not open this media file.':'تعذر فتح ملف الوسائط.');}
 async function playAt(i, forcePlay=false, noPlay=false) {
   if (i < 0 || i >= playlist.length) return;
