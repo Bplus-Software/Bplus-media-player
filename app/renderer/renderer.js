@@ -373,7 +373,7 @@ function clearSubtitle() {
   const old = player.querySelector('track');
   if (old) old.remove();
   if (subTrackUrl) { URL.revokeObjectURL(subTrackUrl); subTrackUrl = null; }
-  bSubVis.className = 'ctl txt off';
+  bSubVis.className = 'ctl off';
 }
 
 let curSub = null;
@@ -405,7 +405,7 @@ function setSubtitle(sub, silent) {
   track.default = true;
   player.appendChild(track);
   track.track.mode = 'showing';
-  bSubVis.className = 'ctl txt on';
+  bSubVis.className = 'ctl on';
   if (!silent) showOsd(L('الترجمة: ', 'Subtitles: ') + iso(sub.name));
 }
 
@@ -413,8 +413,8 @@ function toggleSubtitleVisible() {
   const tracks = player.textTracks;
   if (!tracks.length) return;
   const t = tracks[0];
-  if (t.mode === 'showing') { t.mode = 'hidden'; bSubVis.className = 'ctl txt off'; showOsd(L('إخفاء الترجمة', 'Subtitles hidden')); }
-  else { t.mode = 'showing'; bSubVis.className = 'ctl txt on'; showOsd(L('إظهار الترجمة', 'Subtitles shown')); }
+  if (t.mode === 'showing') { t.mode = 'hidden'; bSubVis.className = 'ctl off'; showOsd(L('إخفاء الترجمة', 'Subtitles hidden')); }
+  else { t.mode = 'showing'; bSubVis.className = 'ctl on'; showOsd(L('إظهار الترجمة', 'Subtitles shown')); }
 }
 
 /* ---------- Audio cover art + visualizations ---------- */
@@ -475,7 +475,7 @@ function startViz(style) {
     g2.clearRect(0, 0, W, H);
     if (fade <= 0.003) return; // fully faded out: stay on rAF, draw nothing
     let accent = (getComputedStyle(document.documentElement).getPropertyValue('--accent-viz') || '').trim();
-    if (!/^#[0-9a-f]{6}$/i.test(accent)) accent = '#2f89fc';
+    if (!/^#[0-9a-f]{6}$/i.test(accent)) accent = '#4c88c8';
     let live = false;
     if (analyser && !player.paused) {
       try {
@@ -973,7 +973,14 @@ async function searchSubtitle() {
   await window.bplus.webSearchSubtitle(item.name);
   showOsd(L('لا توجد ترجمة بجوار الملف، فُتح البحث في المتصفح', 'No subtitle next to the file, opened a web search'));
 }
-bSubVis.onclick = toggleSubtitleVisible;
+bSubVis.onclick = async () => {
+  if (player.textTracks.length) { toggleSubtitleVisible(); return; }
+  const item = playlist[current];
+  if (!item) { showOsd(L('شغّل ملفًا أولًا', 'Play a file first')); return; }
+  const found = await window.bplus.findSubtitle(item.path);
+  if (found) { setSubtitle(found); return; }
+  window.bplus.openSubtitleDialog();
+};
 $('b-snap').onclick = takeSnapshot;
 $('b-pl').onclick = () => togglePlaylist();
 $('tb-pin').onclick = async () => {
