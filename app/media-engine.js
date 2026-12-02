@@ -25,16 +25,24 @@ class OfflineEngine{
   if(serial!==this.serial)throw Error('CANCELED');
   // Embedded cover art is an attached picture, not a video track: never let it
   // block direct playback or enter the converted file.
-  const videoStreams=[...metadata.matchAll(/^\s*Stream #.*Video:\s*(\w+)[^\n]*$/gm)].map(m=>({codec:m[1],attached:/\(attached pic\)/.test(m[0])}));
+  const videoStreams=[...metadata.matchAll(/^\s*Stream #.*Video:\s*(\w+)[^\n]*$/gm)].map(m=>({codec:m[1],attached:/\(attached pic\)/.test(m[0]),line:m[0]}));
   const video=(videoStreams.find(s=>!s.attached)||{}).codec;
   const audioCodecs=[...metadata.matchAll(/^\s*Stream #.*Audio:\s*(\w+)/gm)].map(m=>m[1]);
   if(audioIdx>=audioCodecs.length)audioIdx=0;
   const audio=audioCodecs[audioIdx];
   if(!video&&!audio)throw Error('NO_READABLE_STREAM');
+  const dur=/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(metadata);const total=dur?(+dur[1])*3600+(+dur[2])*60+parseFloat(dur[3]):0;
+  const vline=(videoStreams.find(s=>!s.attached)||{}).line||'';const dm=/,\s*(\d{2,5})x(\d{2,5})/.exec(vline);const oddSize=!dm||(+dm[1])%2===1||(+dm[2])%2===1;
+  // h264 that Chromium cannot show (10-bit, 4:2:2, 4:4:4) must be re-encoded, not copied.
+  const needsEncode=video==='h264'&&/yuv4(?:22|44)p|p10|p12|10le|12le/.test(vline);
   const nativeVideo=!video||['h264','vp8','vp9','av1','theora'].includes(video);
   const nativeAudio=!audio||['aac','mp3','flac','opus','vorbis','pcm_s16le','pcm_s24le','pcm_f32le','mp2'].includes(audio);
-  if(!force&&!audioIdx&&nativeContainer&&nativeVideo&&nativeAudio){this.onProgress({state:'idle'});return {url:pathToFileURL(input).href,converted:false};}
-  this.onProgress({state:'converting',name:path.basename(input),seconds:0});
+  // mkv is demuxed natively by Chromium, but it is only played directly after the probe says its codecs are native too (an AC3 or DTS track would play silent).
+  const directOk=nativeContainer||path.extname(input).slice(1).toLowerCase()==='mkv';
+  if(!force&&!audioIdx&&directOk&&nativeVideo&&nativeAudio&&!needsEncode){this.onProgress({state:'idle'});return {url:pathToFileURL(input).href,converted:false};}
+  const reencode=!!video&&(video!=='h264'||needsEncode);
+  const info0={name:path.basename(input),total,mode:video?(reencode?'encode':'copy'):'audio'};
+  this.onProgress({state:'converting',seconds:0,speed:0,...info0});
   // Audio-only results stay in a plain audio file so every browser decodes them.
   const ext=video?'.mp4':(audio==='mp3'?'.mp3':'.mp4');
   const output=path.join(this.cache,key+ext);
@@ -43,22 +51,22 @@ class OfflineEngine{
   try{
    // 0:V selects real video only; attached covers are excluded by the muxer too.
    const args=['-hide_banner','-nostdin','-y','-loglevel','error','-protocol_whitelist','file,pipe,data','-i',input,'-map','0:V:0?','-map','0:a:'+audioIdx+'?','-sn','-dn'];
-   if(video)args.push(...(video==='h264'?['-c:v','copy']:['-vf','scale=trunc(iw/2)*2:trunc(ih/2)*2','-c:v','libx264','-preset','veryfast','-crf','20','-pix_fmt','yuv420p']));
+   if(video)args.push(...(!reencode?['-c:v','copy']:[...(oddSize?['-vf','scale=trunc(iw/2)*2:trunc(ih/2)*2']:[]),'-c:v','libx264','-preset','ultrafast','-crf','23','-pix_fmt','yuv420p']));
    // Keep MP3 audio as an MP3 file; everything else becomes AAC in MP4.
    const copyAudio=audio==='aac'||audio==='mp3';
    args.push(...(copyAudio?['-c:a','copy']:['-c:a','aac','-b:a','192k']));
    if(ext==='.mp4')args.push('-movflags','+faststart');
    args.push('-progress','pipe:1',temp);
-   await this.run(args,serial,false,path.basename(input));
+   await this.run(args,serial,false,info0);
    if(serial!==this.serial)throw Error('CANCELED');
    fs.renameSync(temp,output);return {url:pathToFileURL(output).href,converted:true};
   }finally{try{fs.unlinkSync(temp)}catch{}if(serial===this.serial)this.onProgress({state:'idle'});}
  }
- run(args,serial,probe=false,name=''){
+ run(args,serial,probe=false,info0=null){
   return new Promise((resolve,reject)=>{
-   let child;try{child=spawn(this.binary,args,{windowsHide:true,stdio:['ignore','pipe','pipe']})}catch(e){reject(e);return}this.job=child;let error='',progress='';
+   let child;try{child=spawn(this.binary,args,{windowsHide:true,stdio:['ignore','pipe','pipe']})}catch(e){reject(e);return}this.job=child;let error='',progress='';const t0=Date.now();
    child.stderr.on('data',b=>{error=(error+b.toString()).slice(-65536)});
-   child.stdout.on('data',b=>{progress+=b.toString();let lines=progress.split('\n');progress=lines.pop();for(let line of lines){if(line.startsWith('out_time_us='))this.onProgress({state:'converting',name,seconds:Number(line.slice(12))/1000000});}});
+   child.stdout.on('data',b=>{progress+=b.toString();let lines=progress.split('\n');progress=lines.pop();for(let line of lines){if(line.startsWith('out_time_us=')){const us=Number(line.slice(12));if(isFinite(us)&&us>=0&&info0){const sec=us/1000000,el=(Date.now()-t0)/1000;this.onProgress({state:'converting',seconds:sec,speed:el>1.5?sec/el:0,...info0});}}}});
    const timer=probe?setTimeout(()=>child.kill(),30000):null;
    child.once('error',()=>{clearTimeout(timer);reject(Error('ENGINE_MISSING'))});
    child.once('close',code=>{clearTimeout(timer);if(this.job===child)this.job=null;if(serial!==this.serial)reject(Error('CANCELED'));else if(probe)resolve(error);else if(code===0)resolve(error);else reject(Error(/No space left|not enough space/i.test(error)?'DISK_FULL':'CONVERSION_FAILED'));});
