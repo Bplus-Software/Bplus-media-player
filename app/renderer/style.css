@@ -240,6 +240,7 @@ html:fullscreen body.fs-pure #controls { position: fixed; bottom: 0; left: 0; ri
 html:fullscreen body.fs-pure #playlist { display: none; }
 html:fullscreen body.fs-pure.fs-pl-open #playlist { display: flex; position: fixed; top: 0; bottom: 0; inset-inline-end: 0; margin: 0; z-index: 55; background: rgba(30,30,32,.96); }
 html:fullscreen body.fs-pure.fs-peek #titlebar, html:fullscreen body.fs-pure.fs-peek #controls { transform: none; }
+body.cur-idle #video-wrap, body.cur-idle #video-wrap * { cursor: none; }
 html:fullscreen body.fs-pure #video-wrap { cursor: none; }
 html:fullscreen body.fs-pure.fs-cursor #video-wrap, html:fullscreen body.fs-pure.fs-peek #video-wrap { cursor: default; }
 
@@ -397,7 +398,7 @@ html:fullscreen body.fs-pure.fs-cursor #video-wrap, html:fullscreen body.fs-pure
 #pl-list li.x-drag{opacity:.45}
 #pl-empty.x-nomatch{display:block}
 /* Mini window */
-body.mini #titlebar .tb-side:first-child #tb-menu,body.mini #tb-recent,body.mini #tb-open,body.mini #tb-pin,body.mini #tb-purefs,body.mini #playlist,body.mini #title-label,body.mini #vol-wrap,body.mini #b-subvis,body.mini #b-snap,body.mini #b-off,body.mini #b-speed,body.mini #b-av,body.mini #b-set,body.mini #b-pl,body.mini #b-stop,body.mini .bar-sep{display:none!important}
+body.mini #titlebar .tb-side:first-child #tb-menu,body.mini #tb-recent,body.mini #tb-open,body.mini #tb-pin,body.mini #tb-purefs,body.mini #playlist,body.mini #title-label,body.mini #vol-wrap,body.mini #b-subvis,body.mini #b-snap,body.mini #b-autohide,body.mini #b-off,body.mini #b-speed,body.mini #b-av,body.mini #b-set,body.mini #b-pl,body.mini #b-stop,body.mini .bar-sep{display:none!important}
 body.mini #btn-row{padding:2px 8px 4px}
 body.mini #seek-wrap{margin:2px 10px 2px}
 .ctl:focus,.ctl:focus-visible,#b-off:focus,#b-off:focus-visible{outline:none;box-shadow:none}
@@ -419,3 +420,10 @@ body.mini #seek-wrap{margin:2px 10px 2px}
 @keyframes prepwait{from{margin-left:0}to{margin-left:70%}}
 #media-preparation .prep-info{font-style:normal;font-size:13px;color:var(--text)}
 #media-preparation .prep-mode{font-size:12px;color:var(--text-faint,#999);max-width:520px}
+/* Title in the control bar sits in a calm container */
+#title-label { padding: 3px 14px; border-radius: 6px; background: var(--hover); border: 1px solid var(--border); box-sizing: border-box; }
+#title-label:empty { display: none; }
+/* Optional auto-hide of the bottom control bar (setting autoHideBar, default off) */
+body.bar-auto:not(.fs-pure) #controls { position: fixed; bottom: 0; left: 0; right: 0; z-index: 60; transition: transform .15s; }
+body.bar-auto.bar-idle:not(.fs-pure) #controls { transform: translateY(100%); }
+#b-autohide.off { color: var(--text-faint); }

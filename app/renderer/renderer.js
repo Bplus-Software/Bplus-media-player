@@ -300,6 +300,49 @@ document.addEventListener('mousemove', (e) => {
   fsCursorTimer = setTimeout(() => document.body.classList.remove('fs-cursor'), 1200);
 });
 
+/* Hide the mouse arrow over the video after a short idle while playing (all modes).
+   Optional setting autoHideBar also slides the bottom control bar away. */
+let curIdleTimer = 0;
+function barBusy() {
+  const ov = document.querySelector('.settings-overlay');
+  const pops = [...document.querySelectorAll('#speed-pop, #quick-av, #menu-pop, #ctx-menu, [id$="-pop"]')].some(e => !e.hidden && e.offsetParent !== null);
+  return !!(document.querySelector('#controls:hover') || pops || (ov && !ov.hidden));
+}
+function curWake() {
+  document.body.classList.remove('cur-idle', 'bar-idle');
+  clearTimeout(curIdleTimer);
+  if (!player.paused && !player.ended) curIdleTimer = setTimeout(curIdle, 2000);
+}
+function curIdle() {
+  if (player.paused || player.ended) return;
+  document.body.classList.add('cur-idle');
+  if (window.bplusPrefs?.autoHideBar && !barBusy()) document.body.classList.add('bar-idle');
+  else if (window.bplusPrefs?.autoHideBar) curIdleTimer = setTimeout(curIdle, 1000);
+}
+setInterval(() => {
+  const on = !!window.bplusPrefs?.autoHideBar;
+  document.body.classList.toggle('bar-auto', on); syncAutoHideBtn();
+  if (!on) document.body.classList.remove('bar-idle');
+}, 400);
+const bAutoHide = $('b-autohide');
+function syncAutoHideBtn() {
+  const on = !!window.bplusPrefs?.autoHideBar;
+  bAutoHide.classList.toggle('on', on); bAutoHide.classList.toggle('off', !on);
+  bAutoHide.title = on ? L('إخفاء شريط التحكم تلقائيًا أثناء التشغيل: تشغيل', 'Auto-hide control bar while playing: on') : L('إخفاء شريط التحكم تلقائيًا أثناء التشغيل: إيقاف', 'Auto-hide control bar while playing: off');
+}
+bAutoHide.addEventListener('click', () => {
+  window.bplusPrefs.autoHideBar = !window.bplusPrefs.autoHideBar;
+  window.BPLUS_SETTINGS?.save?.();
+  syncAutoHideBtn(); curWake();
+  showOsd(window.bplusPrefs.autoHideBar ? L('إخفاء الشريط تلقائيًا: تشغيل', 'Auto-hide bar: on') : L('إخفاء الشريط تلقائيًا: إيقاف', 'Auto-hide bar: off'));
+});
+document.addEventListener('mousemove', curWake);
+document.addEventListener('mousedown', curWake);
+player.addEventListener('play', curWake);
+player.addEventListener('playing', curWake);
+player.addEventListener('pause', curWake);
+player.addEventListener('ended', curWake);
+
 /* ---------- Snapshot ---------- */
 
 function takeSnapshot() {
