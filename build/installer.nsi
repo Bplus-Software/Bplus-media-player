@@ -4,19 +4,26 @@ Unicode true
 !include "StrFunc.nsh"
 ${StrStr}
 ${UnStrStr}
-Name "B+ Media Player 1.0.30"
-OutFile "../dist/Bplus-Media-Player-1.0.30-Setup.exe"
+Name "B+ Media Player 1.0.31"
+OutFile "../dist/Bplus-Media-Player-1.0.31-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\Bplus Software\bplus media player"
 InstallDirRegKey HKCU "Software\Bplus" "InstallLocation"
 RequestExecutionLevel user
 SetCompressor /SOLID zlib
-VIProductVersion "1.0.30.0"
+VIProductVersion "1.0.31.0"
 VIAddVersionKey "ProductName" "B+ Media Player"
 VIAddVersionKey "FileDescription" "B+ per-user installer"
-VIAddVersionKey "FileVersion" "1.0.30"
+VIAddVersionKey "FileVersion" "1.0.31"
 VIAddVersionKey "CompanyName" "Bplus Software"
 VIAddVersionKey "LegalCopyright" "Bplus Software"
 !define MUI_ABORTWARNING
+!define MUI_ICON "installer.ico"
+!define MUI_UNICON "installer.ico"
+!define MUI_WELCOMEFINISHPAGE_BITMAP "welcome.bmp"
+!define MUI_UNWELCOMEFINISHPAGE_BITMAP "welcome.bmp"
+!define MUI_HEADERIMAGE
+!define MUI_HEADERIMAGE_BITMAP "header.bmp"
+!define MUI_HEADERIMAGE_UNBITMAP "header.bmp"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\B+.exe"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
@@ -24,6 +31,7 @@ VIAddVersionKey "LegalCopyright" "Bplus Software"
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
+!insertmacro MUI_LANGUAGE "Arabic"
 
  ; Stable upgrade identity: HKCU uninstall key Bplus. No versioned key or MSI GUID.
 Var OLDDIR
@@ -132,7 +140,7 @@ Section "B+"
  CreateShortcut "$DESKTOP\B+ Media Player.lnk" "$INSTDIR\B+.exe"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "DisplayName" "B+ Media Player"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "Publisher" "Bplus Software"
- WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "DisplayVersion" "1.0.30"
+ WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "DisplayVersion" "1.0.31"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "UninstallString" '$\"$INSTDIR\Uninstall Bplus.exe$\"'
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "DisplayIcon" "$INSTDIR\B+.exe"
  WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "NoModify" 1

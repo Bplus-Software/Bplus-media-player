@@ -429,3 +429,5 @@ body.bar-auto.bar-idle:not(.fs-pure) #controls { transform: translateY(100%); }
 #b-autohide.off { color: var(--text-faint); }
 body.bar-auto:not(.fs-pure) #titlebar { transition: transform .15s; }
 body.bar-auto.bar-idle:not(.fs-pure) #titlebar { transform: translateY(-100%); }
+/* While auto-hide has slid the bars away, the strips they leave take the video area colour of the current theme */
+body.bar-auto.bar-idle:not(.fs-pure), body.bar-auto.bar-idle:not(.fs-pure) #app { background: var(--video-bg); }
