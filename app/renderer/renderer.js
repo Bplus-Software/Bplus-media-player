@@ -303,10 +303,12 @@ document.addEventListener('mousemove', (e) => {
 /* Hide the mouse arrow over the video after a short idle while playing (all modes).
    Optional setting autoHideBar also slides the bottom control bar away. */
 let curIdleTimer = 0;
+let lastMouseY = 999;
+document.addEventListener('mousemove', e => { lastMouseY = e.clientY; });
 function barBusy() {
   const ov = document.querySelector('.settings-overlay');
   const pops = [...document.querySelectorAll('#speed-pop, #quick-av, #menu-pop, #ctx-menu, [id$="-pop"]')].some(e => !e.hidden && e.offsetParent !== null);
-  return !!(document.querySelector('#controls:hover') || pops || (ov && !ov.hidden));
+  return !!(lastMouseY <= 40 || document.querySelector('#controls:hover, #titlebar:hover') || pops || (ov && !ov.hidden));
 }
 function curWake() {
   document.body.classList.remove('cur-idle', 'bar-idle');

@@ -427,3 +427,5 @@ body.mini #seek-wrap{margin:2px 10px 2px}
 body.bar-auto:not(.fs-pure) #controls { position: fixed; bottom: 0; left: 0; right: 0; z-index: 60; transition: transform .15s; }
 body.bar-auto.bar-idle:not(.fs-pure) #controls { transform: translateY(100%); }
 #b-autohide.off { color: var(--text-faint); }
+body.bar-auto:not(.fs-pure) #titlebar { position: fixed; top: 0; left: 0; right: 0; z-index: 60; transition: transform .15s; }
+body.bar-auto.bar-idle:not(.fs-pure) #titlebar { transform: translateY(-100%); }
