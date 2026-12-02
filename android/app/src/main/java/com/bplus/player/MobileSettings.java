@@ -174,15 +174,6 @@ final class MobileSettings {
     a.spacer(c, 6);
     a.settingButton(c, t("التراخيص والمكونات", "Licenses and components"), a::licenses);
 
-    LinearLayout apps = card(t("برامجي", "My apps"));
-    String win = t("ويندوز", "Windows");
-    String and = t("أندرويد", "Android");
-    String sep = " · ";
-    appRow(apps, "B+ Media Player", win + sep + and, true, GH + "Bplus-media-player");
-    appRow(apps, "B+ Offline Share", win + sep + and, false, GH + "Bplus-Offline-Share");
-    appRow(apps, "B+ Windows Tweaks", win, false, GH + "Bplus-windows-tweaks");
-    appRow(apps, "B+ CAD Tools", win, false, GH + "Bplus-Cad-Tools");
-
     LinearLayout contact = card(t("تواصل", "Contact"));
     a.settingButton(
         contact, t("صفحتي على جيت هب", "GitHub page"), () -> link("https://github.com/Bplus-Software"));
