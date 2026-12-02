@@ -4,16 +4,16 @@ Unicode true
 !include "StrFunc.nsh"
 ${StrStr}
 ${UnStrStr}
-Name "B+ Media Player 1.0.31"
-OutFile "../dist/Bplus-Media-Player-1.0.31-Setup.exe"
+Name "B+ Media Player 1.0.32"
+OutFile "../dist/Bplus-Media-Player-1.0.32-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\Bplus Software\bplus media player"
 InstallDirRegKey HKCU "Software\Bplus" "InstallLocation"
 RequestExecutionLevel user
 SetCompressor /SOLID zlib
-VIProductVersion "1.0.31.0"
+VIProductVersion "1.0.32.0"
 VIAddVersionKey "ProductName" "B+ Media Player"
 VIAddVersionKey "FileDescription" "B+ per-user installer"
-VIAddVersionKey "FileVersion" "1.0.31"
+VIAddVersionKey "FileVersion" "1.0.32"
 VIAddVersionKey "CompanyName" "Bplus Software"
 VIAddVersionKey "LegalCopyright" "Bplus Software"
 !define MUI_ABORTWARNING
@@ -140,7 +140,7 @@ Section "B+"
  CreateShortcut "$DESKTOP\B+ Media Player.lnk" "$INSTDIR\B+.exe"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "DisplayName" "B+ Media Player"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "Publisher" "Bplus Software"
- WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "DisplayVersion" "1.0.31"
+ WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "DisplayVersion" "1.0.32"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "UninstallString" '$\"$INSTDIR\Uninstall Bplus.exe$\"'
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "DisplayIcon" "$INSTDIR\B+.exe"
  WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "NoModify" 1
