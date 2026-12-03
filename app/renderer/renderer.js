@@ -954,10 +954,17 @@ bigPlay.onclick = togglePlay;
 $('b-next').onclick = next;
 $('b-prev').onclick = prev;
 $('b-stop').onclick = () => { playbackSerial++;window.bplus.cancelPreparation();prep.hidden=true;audioViz.hidden=true;player.pause(); player.currentTime = 0; updateSeekUI(); };
+function openSubDlg() {
+  const it = playlist[current], pth = it && typeof it.path === 'string' ? it.path : '';
+  const i = Math.max(pth.lastIndexOf('/'), pth.lastIndexOf('\\'));
+  let dir = i > 0 ? pth.slice(0, i) : undefined;
+  if (dir && /^[A-Za-z]:$/.test(dir)) dir += '\\';
+  return window.bplus.openSubtitleDialog(dir);
+}
 bSubVis.addEventListener('contextmenu', (e) => {
   e.preventDefault(); e.stopPropagation();
   showPop(ctxMenu, bSubVis, (c) => {
-    popItem(c, L('فتح ملف ترجمة...', 'Open subtitle...'), null, () => window.bplus.openSubtitleDialog(), { icon: 'm-sub' });
+    popItem(c, L('فتح ملف ترجمة...', 'Open subtitle...'), null, () => openSubDlg(), { icon: 'm-sub' });
     popItem(c, L('البحث عن ترجمة', 'Search for subtitle'), null, searchSubtitle, { icon: 'm-text' });
   });
   // sit directly on the top edge of the control bar, no gap, right edge lined up with the other bottom panels
@@ -967,12 +974,11 @@ bSubVis.addEventListener('contextmenu', (e) => {
   { const bb = bSubVis.getBoundingClientRect(), L0 = parseFloat(ctxMenu.style.left); ctxMenu.style.setProperty('--ax', Math.max(14, Math.min(w - 14, bb.left + bb.width / 2 - L0)) + 'px'); ctxMenu.classList.add('ptr'); }
 });
 async function searchSubtitle() {
+  // "Search" always searches. It never reloads the subtitle found next to the file (that was forced on him even when it was wrong or one was already open). Use "Open subtitle..." or the CC click to load a file.
   const item = playlist[current];
   if (!item) { showOsd(L('شغّل ملفًا أولًا', 'Play a file first')); return; }
-  const found = await window.bplus.findSubtitle(item.path);
-  if (found) { setSubtitle(found); showOsd(L('تم تحميل الترجمة: ', 'Subtitle loaded: ') + found.name); return; }
   await window.bplus.webSearchSubtitle(item.name);
-  showOsd(L('لا توجد ترجمة بجوار الملف، فُتح البحث في المتصفح', 'No subtitle next to the file, opened a web search'));
+  showOsd(L('فُتح البحث عن ترجمة في المتصفح', 'Opened a subtitle search in the browser'));
 }
 bSubVis.onclick = async () => {
   if (player.textTracks.length) { toggleSubtitleVisible(); return; }
@@ -980,7 +986,7 @@ bSubVis.onclick = async () => {
   if (!item) { showOsd(L('شغّل ملفًا أولًا', 'Play a file first')); return; }
   const found = await window.bplus.findSubtitle(item.path);
   if (found) { setSubtitle(found); return; }
-  window.bplus.openSubtitleDialog();
+  openSubDlg();
 };
 $('b-snap').onclick = takeSnapshot;
 $('b-pl').onclick = () => togglePlaylist();
@@ -1130,7 +1136,7 @@ $('tb-menu').onclick = (ev) => {
     c.onmouseover = (ev) => { const it = ev.target.closest && ev.target.closest('.pop-item'); if (it && it !== ri && it !== li && subItem) closeRecentSub(false); else if (it && it !== ri && it !== li) clearTimeout(subOpenT); };
     popSep(c);
     if (window.BPLUS_X) BPLUS_X.menuItems(c);
-    popItem(c, L('تحميل ملف ترجمة...', 'Load subtitles...'), 'Ctrl+L', () => window.bplus.openSubtitleDialog(), { icon: 'm-sub' });
+    popItem(c, L('تحميل ملف ترجمة...', 'Load subtitles...'), 'Ctrl+L', () => openSubDlg(), { icon: 'm-sub' });
     popItem(c, L('إظهار / إخفاء الترجمة', 'Show / hide subtitles'), 'Ctrl+T', toggleSubtitleVisible, { icon: 'm-eye' });
     popSep(c);
     popItem(c, L('قائمة التشغيل', 'Playlist'), 'Ctrl+P', () => togglePlaylist(), { icon: 'm-list' });
@@ -1165,7 +1171,7 @@ $('video-wrap').addEventListener('contextmenu', (e) => {
     popSep(c);
     popItem(c, L('فتح ملف...', 'Open file...'), 'Ctrl+O', () => window.bplus.openFiles(), { icon: 'm-file' });
     if (window.BPLUS_X) BPLUS_X.menuItems(c);
-    popItem(c, L('تحميل ترجمة...', 'Load subtitles...'), 'Ctrl+L', () => window.bplus.openSubtitleDialog(), { icon: 'm-sub' });
+    popItem(c, L('تحميل ترجمة...', 'Load subtitles...'), 'Ctrl+L', () => openSubDlg(), { icon: 'm-sub' });
     popItem(c, L('لقطة شاشة', 'Snapshot'), null, takeSnapshot, { icon: 'm-cam' });
     popSep(c);
     popItem(c, L('قائمة التشغيل', 'Playlist'), null, () => togglePlaylist(), { icon: 'm-list' });
@@ -1194,7 +1200,7 @@ document.addEventListener('keydown', (e) => {
   const ctrl = e.ctrlKey || e.metaKey;
   if (ctrl && e.key.toLowerCase() === 'o' && e.shiftKey) { e.preventDefault(); window.bplus.openFolder(); return; }
   if (ctrl && e.key.toLowerCase() === 'o') { e.preventDefault(); window.bplus.openFiles(); return; }
-  if (ctrl && e.key.toLowerCase() === 'l') { e.preventDefault(); window.bplus.openSubtitleDialog(); return; }
+  if (ctrl && e.key.toLowerCase() === 'l') { e.preventDefault(); openSubDlg(); return; }
   if (ctrl && e.key.toLowerCase() === 't') { e.preventDefault(); toggleSubtitleVisible(); return; }
   if (ctrl && e.key.toLowerCase() === 'p') { e.preventDefault(); togglePlaylist(); return; }
   if (e.key === 'Delete' && plSel >= 0 && playlist[plSel] && !(e.target && /INPUT|TEXTAREA/.test(e.target.tagName))) { e.preventDefault(); if (e.shiftKey) trashAt(plSel); else removeAt(plSel); return; }

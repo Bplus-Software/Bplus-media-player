@@ -468,3 +468,5 @@ body.bar-auto.bar-idle:not(.fs-pure), body.bar-auto.bar-idle:not(.fs-pure) #app 
 #sleep-pop .sl-chips button,:root[data-theme=light] #sleep-pop .sl-chips button{background:var(--ctl-bg);color:var(--ctl-fg);border-color:var(--ctl-border)}
 #sleep-pop .sl-chips button.on,:root[data-theme=light] #sleep-pop .sl-chips button.on{border-color:var(--accent);color:var(--accent-text)}
 #sleep-pop .sl-switch:not(.on),:root[data-theme=light] #sleep-pop .sl-switch:not(.on){background:var(--ctl-bg);border-color:var(--ctl-border)}
+
+.adv-box{margin-bottom:18px}.adv-box>summary{cursor:pointer;color:var(--text-dim);font-size:12.5px;padding:6px 2px 10px;list-style:none;user-select:none}.adv-box>summary::before{content:'\25B8';display:inline-block;margin-inline-end:6px}.adv-box[open]>summary::before{content:'\25BE'}
