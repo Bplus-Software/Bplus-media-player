@@ -6,16 +6,16 @@ ${StrStr}
 ${UnStrStr}
 !define EXE "Bplus Media Player.exe"
 !define OLDEXE "B+.exe"
-Name "B+ Media Player 1.0.35"
-OutFile "../dist/Bplus-Media-Player-1.0.35-Setup.exe"
+Name "B+ Media Player 1.0.36"
+OutFile "../dist/Bplus-Media-Player-1.0.36-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\Bplus Software\bplus media player"
 InstallDirRegKey HKCU "Software\Bplus" "InstallLocation"
 RequestExecutionLevel user
 SetCompressor /SOLID zlib
-VIProductVersion "1.0.35.0"
+VIProductVersion "1.0.36.0"
 VIAddVersionKey "ProductName" "B+ Media Player"
 VIAddVersionKey "FileDescription" "B+ per-user installer"
-VIAddVersionKey "FileVersion" "1.0.35"
+VIAddVersionKey "FileVersion" "1.0.36"
 VIAddVersionKey "CompanyName" "Bplus Software"
 VIAddVersionKey "LegalCopyright" "Bplus Software"
 !define MUI_ABORTWARNING
@@ -141,7 +141,7 @@ Section "B+"
  WriteRegStr HKCU "Software\Bplus\Capabilities" "ApplicationIcon" '$\"$INSTDIR\${EXE}$\",0'
  WriteRegStr HKCU "Software\RegisteredApplications" "Bplus" "Software\Bplus\Capabilities"
  File /r "../dist/win-unpacked/*"
- ; Rename migration (1.0.35): old installs ran as B+.exe. Remove it and its old registry entry; shortcuts and associations are rewritten below.
+ ; Rename migration (1.0.36): old installs ran as B+.exe. Remove it and its old registry entry; shortcuts and associations are rewritten below.
  Delete "$INSTDIR\${OLDEXE}"
  DeleteRegKey HKCU "Software\Classes\Applications\${OLDEXE}"
  ; v1.7 feature removed: delete bundled whisper engine and any downloaded model.
@@ -166,7 +166,7 @@ Section "B+"
  CreateShortcut "$DESKTOP\B+ Media Player.lnk" "$INSTDIR\${EXE}"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "DisplayName" "B+ Media Player"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "Publisher" "Bplus Software"
- WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "DisplayVersion" "1.0.35"
+ WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "DisplayVersion" "1.0.36"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "UninstallString" '$\"$INSTDIR\Uninstall Bplus.exe$\"'
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "DisplayIcon" "$INSTDIR\${EXE}"
  WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "NoModify" 1

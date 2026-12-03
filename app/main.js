@@ -201,8 +201,12 @@ async function openFolder() {
   if (files.length) send('playlist:add', files);
 }
 
-async function openSubtitle() {
+async function openSubtitle(e, dir) {
+  // start in the folder of the video that is playing (when it is a real local folder); otherwise the system default
+  let defaultPath;
+  try { if (typeof dir === 'string' && path.isAbsolute(dir) && fs.statSync(dir).isDirectory()) defaultPath = dir; } catch {}
   const r = await dialog.showOpenDialog(win, {
+    ...(defaultPath ? { defaultPath } : {}),
     properties: ['openFile'],
     filters: [{ name: uiLang==='en' ? 'Subtitle files' : 'ملفات الترجمة', extensions: ['srt', 'vtt'] }]
   });

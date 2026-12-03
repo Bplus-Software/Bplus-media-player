@@ -42,7 +42,7 @@ contextBridge.exposeInMainWorld('bplus', {
   webSearchSubtitle: (n) => ipcRenderer.invoke('subtitle:web-search', n),
   pickMedia: (kind) => ipcRenderer.invoke('media:pick', kind),
   openFolder: () => ipcRenderer.invoke('media:open-folder'),
-  openSubtitleDialog: () => ipcRenderer.invoke('subtitle:open'),
+  openSubtitleDialog: (dir) => ipcRenderer.invoke('subtitle:open', dir),
   coverExtract: (p) => ipcRenderer.invoke('cover:extract', p),
   showAbout: () => ipcRenderer.invoke('app:about'),
   readSubtitle: (p) => ipcRenderer.invoke('subtitle:read', p),
