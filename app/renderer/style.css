@@ -309,7 +309,7 @@ html:fullscreen body.fs-pure.fs-cursor #video-wrap, html:fullscreen body.fs-pure
 #tb-menu:hover { color: var(--text); }
 #tb-menu svg.dots3{width:24px;height:24px}
 
-#recent-sub{max-width:360px}#recent-sub .pop-item span:not(.ck){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#recent-sub{max-width:360px;max-height:calc(100vh - 12px);overflow-y:auto}#recent-sub .pop-item span:not(.ck){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pop-item .sub-arrow{margin-inline-start:auto;color:var(--text-faint);font-size:11px}
 .pop-item.sub-open{background:var(--accent-soft)}
 
