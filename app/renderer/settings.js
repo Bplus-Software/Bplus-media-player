@@ -33,7 +33,7 @@
  if(!['cover','spectrum','wave','line','dots','ripple','logo'].includes(prefs.vizStyle))prefs.vizStyle='cover';
  if(!['small','medium','large'].includes(prefs.vizSize))prefs.vizSize='small';
  prefs.opacity=Math.min(100,Math.max(65,Number(prefs.opacity)||100));
- prefs.shade=Math.max(-1,Math.min(100,Math.round(Number(prefs.shade))));if(isNaN(prefs.shade))prefs.shade=-1;
+ prefs.shade=Math.max(-1,Math.min(100,Math.round(Number(prefs.shade))));if(isNaN(prefs.shade))prefs.shade=-1;if(prefs.shade>=50&&prefs.shade<=60)prefs.shade=prefs.shade<55?49:61; // mid-grey range removed: no text color reads well there
  if(stored.shortcutSnapshot==='c'&&!('shortcutNormal' in stored))prefs.shortcutSnapshot='v'; // C is now Normal speed; the old default snapshot key moves to V
  // Preserve older custom keys before assigning defaults to the newly added actions.
  const used=new Set();Object.keys(defaults).filter(k=>k.startsWith('shortcut')).sort((a,b)=>Number(b in stored)-Number(a in stored)).forEach(k=>{if(!keyChoices.includes(prefs[k])||used.has(prefs[k]))prefs[k]=[defaults[k],...keyChoices].find(v=>!used.has(v));used.add(prefs[k]);});
@@ -43,6 +43,15 @@
  function applyAudio(){if(!ctx)return;gain.gain.value=(prefs.boost/100)*(window.bplusVolumeBoost||1);eq.forEach((f,i)=>f.gain.value=prefs[['bass','mid','treble'][i]]);if(!!prefs.normalize!==normOn){normOn=!!prefs.normalize;try{gain.disconnect(normOn?ctx.destination:comp);gain.connect(normOn?comp:ctx.destination)}catch(e){}}ctx.resume().catch(()=>{})}
  player.addEventListener('play',()=>{if(prefs.boost!==100||prefs.bass||prefs.mid||prefs.treble||prefs.normalize||(window.bplusVolumeBoost||1)>1||prefs.vizStyle!=='cover')audio();if(ctx)ctx.resume().catch(()=>{})});
  let cueStyle=document.createElement('style');document.head.append(cueStyle);
+
+ // WCAG contrast helpers: keep text readable at every Theme shade, not only near the two ends
+ const rgbOf=c=>{if(Array.isArray(c))return c;let m=/^#([0-9a-f]{6})$/i.exec(c);if(m)return[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));m=/\d+/g;return String(c).match(m).slice(0,3).map(Number)};
+ const lumOf=c=>{const[r,g,b]=rgbOf(c).map(x=>{x/=255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4});return .2126*r+.7152*g+.0722*b};
+ const ratioOf=(a,b)=>{const x=lumOf(a),y=lumOf(b);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+ const minRatio=(c,surf)=>Math.min(...surf.map(x=>ratioOf(c,x)));
+ const toward=(c,t,k)=>rgbOf(c).map((v,i)=>Math.round(v+(t-v)*k));
+ const rgbStr=a=>`rgb(${a.join(',')})`;
+ function ensureRatio(c,surf,min,t){let a=rgbOf(c);for(let k=0;k<=1.0001&&minRatio(a,surf)<min;k+=.02)a=toward(c,t,k);return a}
  function apply(){
   const root=document.documentElement.style;
   const baseTheme=prefs.theme==='system'?systemTheme:prefs.theme;
@@ -51,9 +60,11 @@
   if(prefs.shade>=0){
     // Theme shade slider: 0 = white ... 100 = black; every surface derives from one lightness.
     const L=0.97-prefs.shade*0.0093;
-    const dark=L<0.5;
-    theme=dark?'dark':'light';
     const grey=x=>{const v=Math.round(Math.min(1,Math.max(0,x))*255);return `rgb(${v},${v},${v})`};
+    // pick light or dark text by which one reads better on the surfaces at this shade (was: a fixed switch at the middle)
+    const surfN=[L,L+.045,L+.085,L-.07,L+.05,L+.09].map(x=>{const v=Math.round(Math.min(1,Math.max(0,x))*255);return[v,v,v]});
+    const dark=minRatio('#e6e6e6',surfN)>=minRatio('#14161a',surfN);
+    theme=dark?'dark':'light';
     root.setProperty('--bg',grey(L));
     root.setProperty('--chrome',grey(L+0.045));
     root.setProperty('--chrome-2',grey(L+0.085));
@@ -62,23 +73,27 @@
     root.setProperty('--panel-head',grey(L+0.09));
     root.setProperty('--panel-nav',grey(L+0.02));
     root.setProperty('--panel-border',dark?'rgba(255,255,255,.16)':'rgba(0,0,0,.18)');
-    root.setProperty('--panel-text',dark?'#dddddd':'#1a1c20');
-    root.setProperty('--text',dark?'#e6e6e6':'#14161a');
-    root.setProperty('--text-dim',dark?'#a8a8a8':'#3a3d44');
-    root.setProperty('--text-faint',dark?'#8a8a8a':'#555962');
+    {const ext=dark?255:0;const surf=surfN;
+     const tx=ensureRatio(dark?'#e6e6e6':'#14161a',surf,7,ext),cT=minRatio(tx,surf);
+     const dimMin=Math.min(4.5,1+(cT-1)*.85),faintMin=Math.min(3,1+(cT-1)*.65);
+     root.setProperty('--panel-text',rgbStr(ensureRatio(dark?'#dddddd':'#1a1c20',surf,7,ext)));
+     root.setProperty('--text',rgbStr(tx));
+     root.setProperty('--text-dim',rgbStr(ensureRatio(dark?'#a8a8a8':'#3a3d44',surf,dimMin,ext)));
+     root.setProperty('--text-faint',rgbStr(ensureRatio(dark?'#8a8a8a':'#555962',surf,faintMin,ext)));
+     window.__shadeSurf=surf;window.__shadeExt=ext}
     root.setProperty('--border',dark?'rgba(255,255,255,.06)':'rgba(0,0,0,.1)');
     root.setProperty('--hover',dark?'rgba(255,255,255,.07)':'rgba(0,0,0,.06)');
     if(prefs.shade<=2){ // lightest end: white video area, menus and controls one notch darker so they separate
       ['--bg','--video-bg'].forEach(v=>root.setProperty(v,'#ffffff'));
       [['--chrome','#e9ebee'],['--chrome-2','#dfe2e6'],['--panel','#eceef1'],['--panel-head','#e1e4e8'],['--panel-nav','#e6e8ec'],['--border','#c9cdd3']].forEach(([k,v])=>root.setProperty(k,v));
     }
-  } else shadeVars.forEach(v=>root.removeProperty(v));
+  } else{shadeVars.forEach(v=>root.removeProperty(v));window.__shadeSurf=theme==='light'?[[222,223,225],[238,238,239]]:[[33,33,33],[43,43,43]];window.__shadeExt=theme==='light'?0:255}
   document.documentElement.dataset.theme=theme;BPLUS_ICONS.apply(prefs.iconStyle);window.bplus.setOpacity(prefs.opacity/100);
   const pinBtn=document.getElementById('tb-pin');if(pinBtn)pinBtn.classList.toggle('on',!!prefs.alwaysOnTop);if(window.bplus.setAlwaysOnTop)window.bplus.setAlwaysOnTop(!!prefs.alwaysOnTop);if(window.bplus.setTray)window.bplus.setTray(!!prefs.trayMin);
   player.style.filter=`brightness(${prefs.brightness}%) contrast(${prefs.contrast}%) saturate(${prefs.saturation}%) hue-rotate(${prefs.hue}deg)`;
   player.style.objectFit=window.BPLUS_X?BPLUS_X.fitValue(prefs.fit):prefs.fit;if(window.BPLUS_X)BPLUS_X.layout();if(window.__ll!==prefs.loop){window.__ll=prefs.loop;if(window.bplusSetLoop)window.bplusSetLoop(prefs.loop);else player.loop=prefs.loop}if(window.__lr!==+prefs.rate){window.__lr=+prefs.rate;player.playbackRate=+prefs.rate;rateIdx=RATES.reduce((b,r,k)=>Math.abs(r-prefs.rate)<Math.abs(RATES[b]-prefs.rate)?k:b,0)}$('b-speed').textContent=(Math.round(player.playbackRate*100)/100)+'×';
   if(!/^#[0-9a-f]{6}$/i.test(prefs.accent))prefs.accent=defaults.accent;
-  const effAccent=accentFor(prefs.accent); // very light accents switch to dark grey in Day theme so they stay visible
+  let effAccent=accentFor(prefs.accent);if(window.__shadeSurf){const sf=window.__shadeSurf.slice(0,2);if(minRatio(effAccent,sf)<2.5){const up=ensureRatio(effAccent,sf,2.5,255),dn=ensureRatio(effAccent,sf,2.5,0);const pref=window.__shadeExt===255?up:dn,alt=window.__shadeExt===255?dn:up;const a=minRatio(pref,sf)>=2.5?pref:alt;effAccent='#'+a.map(x=>x.toString(16).padStart(2,'0')).join('')}} // very light accents switch to dark grey in Day theme so they stay visible
   const rgb=[1,3,5].map(i=>parseInt(effAccent.slice(i,i+2),16));
   root.setProperty('--accent',effAccent);
   root.setProperty('--accent-viz',theme==='light'?effAccent:prefs.accent); // visualizer ink must contrast with the video area, which follows the shade
@@ -105,7 +120,7 @@
  const ranges={opacity:[65,100,1,'%'],brightness:[25,200,1,'%'],contrast:[25,200,1,'%'],saturation:[0,200,1,'%'],hue:[-180,180,1,'°'],boost:[0,200,1,'%'],bass:[-12,12,1,'dB'],mid:[-12,12,1,'dB'],treble:[-12,12,1,'dB'],seekStep:[1,60,1,'s'],subSize:[14,54,1,'px'],subBottom:[0,40,1,'%'],subSide:[0,30,1,'%'],subDelay:[-600,600,.5,'s']};
  function t(k){const extra={theme:['السمة','Theme'],shade:['درجة السمة','Theme shade'],opacity:['عتامة النافذة','Window opacity'],shortcutFsCycle:['ملء الشاشة (تدرّج)','Fullscreen steps'],shortcutNext:['التالي','Next'],shortcutPrev:['السابق','Previous'],shortcutStop:['إيقاف','Stop'],shortcutSub:['إظهار الترجمة','Toggle subtitles'],shortcutSubEarlier:['تقديم الترجمة','Subtitles earlier'],shortcutSubLater:['تأخير الترجمة','Subtitles later'],shortcutPlaylist:['قائمة التشغيل','Playlist'],shortcutSettings:['الإعدادات','Settings'],shortcutSnapshot:['لقطة شاشة','Snapshot'],recentOn:['حفظ الملفات الحديثة','Remember recent files'],recentMax:['عدد الملفات المحفوظة','Files to keep'],shortcutSlower:['إبطاء الفيديو','Slower'],shortcutFaster:['تسريع الفيديو','Faster'],shortcutNormal:['السرعة العادية','Normal speed'],shortcutSeekForward:['تقديم','Seek forward'],shortcutSeekBack:['تأخير','Seek back'],shortcutVolumeUp:['رفع الصوت','Volume up'],shortcutVolumeDown:['خفض الصوت','Volume down'],eqPreset:['إعداد المعادل المسبق','Equalizer preset'],normalize:['تسوية مستوى الصوت (تقليل الفروق بين الهادئ والعالي)','Normalize volume (reduce loud and quiet differences)'],dblAction:['النقر المزدوج على الفيديو','Double click on the video'],midMute:['زر الفأرة الأوسط يكتم الصوت','Middle mouse button mutes'],perFileVideo:['حفظ ضبط الصورة ونسبة العرض لكل ملف','Remember picture and aspect settings per file'],playlistKeep:['تذكر قائمة التشغيل بين مرات التشغيل','Remember the playlist between sessions'],rememberTracks:['تذكر لغة الصوت والترجمة لكل مجلد','Remember audio and subtitle language per folder']};return labels[prefs.language][k]||extra[k]?.[prefs.language==='ar'?0:1]||k}
  function row(key){let r=document.createElement('label');r.className='setting-row';let label=document.createElement('span');label.textContent=t(key);r.append(label);let control=document.createElement('div');control.className='setting-control';let input=document.createElement('input');input.dataset.pref=key;
-  if(key==='shade'){input.type='range';input.min=0;input.max=100;input.step=1;input.value=prefs.shade<0?(document.documentElement.dataset.theme==='light'?10:90):prefs.shade;let output=document.createElement('output');output.textContent=prefs.shade<0?(prefs.language==='ar'?'تلقائي':'Auto'):prefs.shade+'%';input.oninput=()=>{prefs.shade=Number(input.value);output.textContent=input.value+'%';save()};control.append(input,output)}
+  if(key==='shade'){input.type='range';input.min=0;input.max=100;input.step=1;input.value=prefs.shade<0?(document.documentElement.dataset.theme==='light'?10:90):prefs.shade;let output=document.createElement('output');input.dataset.prev=input.value;output.textContent=prefs.shade<0?(prefs.language==='ar'?'تلقائي':'Auto'):prefs.shade+'%';input.oninput=()=>{let v=Number(input.value);const pv=Number(input.dataset.prev||input.value);if(v>=50&&v<=60)v=Math.abs(v-pv)<=1?(v>pv?61:49):(v<55?49:61);input.value=v;input.dataset.prev=v;prefs.shade=v;output.textContent=input.value+'%';save()};control.append(input,output)}
   else if(ranges[key]){let [min,max,step,unit]=ranges[key];input.type='range';input.min=min;input.max=max;input.step=step;input.value=prefs[key];let output=document.createElement('output');output.textContent=prefs[key]+unit;input.oninput=()=>{prefs[key]=Number(input.value);output.textContent=input.value+unit;if(['boost','bass','mid','treble'].includes(key))audio();if(['bass','mid','treble'].includes(key)&&prefs.eqPreset!=='custom'){prefs.eqPreset='custom';const sp=content.querySelector('select[data-pref=eqPreset]');if(sp)sp.value='custom'}save();if(key==='subDelay'||key==='subBottom'||key==='subSide')syncDelay();if(key==='subDelay')subSaveSoon()};control.append(input,output)}
   else if(typeof defaults[key]==='boolean'){input.type='checkbox';input.checked=prefs[key];input.onchange=()=>{prefs[key]=input.checked;save();if(key==='recentOn')recent.refresh();if(key==='trayMin'&&window.bplus.setTray)window.bplus.setTray(prefs.trayMin)};control.append(input)}
   else if(key==='subColor'){input.type='color';input.value=prefs[key];input.oninput=()=>{prefs[key]=input.value;save()};control.append(input)}
@@ -228,7 +243,7 @@
    note(en?'Updates are downloaded from the official B+ page on GitHub. Your settings are kept when updating.':'تُنزَّل التحديثات من صفحة B+ الرسمية على GitHub. تُحفظ إعداداتك عند التحديث.');
   }
   if(active==='about'){content.style.textAlign='center';}else{content.style.textAlign='start';}
-  if(active==='about'){let logo=document.createElement('div');logo.className='about-logo';logo.textContent='B+';content.append(logo);note('B+ 1.0.32');note(prefs.language==='ar'?'تم تطوير البرنامج بواسطة':'Developed by');let identity=document.createElement('div');identity.className='about-identity';identity.dir='auto';identity.textContent=window.BPLUS_IDENTITY?.name||'[الاسم قيد التأكيد]';content.append(identity);note(window.BPLUS_IDENTITY?.email||'[البريد قيد التأكيد]');note(prefs.language==='ar'?'الرجاء الدعاء لوالدي (حلمي سعدون) بالرحمة والمغفرة':'Please pray for my father (Helmy Sadoun) for mercy and forgiveness');aboutApps();note(prefs.language==='ar'?'واجهة أصلية. بدون إعلانات أو تفعيل. مبني على \u2066Electron\u2069 و\u2066Chromium\u2069. محرك \u2066FFmpeg\u2069 منفصل ومرفق. تحتفظ المكونات الخارجية برخصها.':'Original interface. No ads or activation. Built with Electron, Chromium and FFmpeg. Third-party licenses apply.');}
+  if(active==='about'){let logo=document.createElement('div');logo.className='about-logo';logo.textContent='B+';content.append(logo);note('B+ 1.0.33');note(prefs.language==='ar'?'تم تطوير البرنامج بواسطة':'Developed by');let identity=document.createElement('div');identity.className='about-identity';identity.dir='auto';identity.textContent=window.BPLUS_IDENTITY?.name||'[الاسم قيد التأكيد]';content.append(identity);note(window.BPLUS_IDENTITY?.email||'[البريد قيد التأكيد]');note(prefs.language==='ar'?'الرجاء الدعاء لوالدي (حلمي سعدون) بالرحمة والمغفرة':'Please pray for my father (Helmy Sadoun) for mercy and forgiveness');aboutApps();note(prefs.language==='ar'?'واجهة أصلية. بدون إعلانات أو تفعيل. مبني على \u2066Electron\u2069 و\u2066Chromium\u2069. محرك \u2066FFmpeg\u2069 منفصل ومرفق. تحتفظ المكونات الخارجية برخصها.':'Original interface. No ads or activation. Built with Electron, Chromium and FFmpeg. Third-party licenses apply.');}
  }
  function aboutApps(){const ar=prefs.language==='ar';const sec=document.createElement('div');sec.className='about-apps';sec.dir=ar?'rtl':'ltr';
   const row=document.createElement('div');row.className='about-links';[['github','GitHub'],['mail',ar?'راسلني':'Email'],['facebook','Facebook'],['youtube','YouTube']].forEach(([k,l])=>{const b=document.createElement('button');b.type='button';b.className='settings-action';b.textContent=l;b.onclick=()=>window.bplus.openAbout(k);row.append(b)});sec.append(row);content.append(sec)}
