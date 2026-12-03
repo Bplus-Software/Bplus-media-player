@@ -1,6 +1,6 @@
 {
   "name": "bplus-player",
-  "version": "1.0.34",
+  "version": "1.0.35",
   "description": "B+ media player",
   "main": "app/main.js",
   "license": "MIT",
@@ -51,6 +51,7 @@
         "from": "vendor/ffmpeg",
         "to": "ffmpeg"
       }
-    ]
+    ],
+    "executableName": "Bplus Media Player"
   }
 }

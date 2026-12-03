@@ -4,16 +4,18 @@ Unicode true
 !include "StrFunc.nsh"
 ${StrStr}
 ${UnStrStr}
-Name "B+ Media Player 1.0.34"
-OutFile "../dist/Bplus-Media-Player-1.0.34-Setup.exe"
+!define EXE "Bplus Media Player.exe"
+!define OLDEXE "B+.exe"
+Name "B+ Media Player 1.0.35"
+OutFile "../dist/Bplus-Media-Player-1.0.35-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\Bplus Software\bplus media player"
 InstallDirRegKey HKCU "Software\Bplus" "InstallLocation"
 RequestExecutionLevel user
 SetCompressor /SOLID zlib
-VIProductVersion "1.0.34.0"
+VIProductVersion "1.0.35.0"
 VIAddVersionKey "ProductName" "B+ Media Player"
 VIAddVersionKey "FileDescription" "B+ per-user installer"
-VIAddVersionKey "FileVersion" "1.0.34"
+VIAddVersionKey "FileVersion" "1.0.35"
 VIAddVersionKey "CompanyName" "Bplus Software"
 VIAddVersionKey "LegalCopyright" "Bplus Software"
 !define MUI_ABORTWARNING
@@ -24,7 +26,7 @@ VIAddVersionKey "LegalCopyright" "Bplus Software"
 !define MUI_HEADERIMAGE
 !define MUI_HEADERIMAGE_BITMAP "header.bmp"
 !define MUI_HEADERIMAGE_UNBITMAP "header.bmp"
-!define MUI_FINISHPAGE_RUN "$INSTDIR\B+.exe"
+!define MUI_FINISHPAGE_RUN "$INSTDIR\${EXE}"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
@@ -40,7 +42,9 @@ Function .onInit
  ; v1.5 and later record this value in both stable locations.
  ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "InstallLocation"
  StrCmp $0 "" legacy_path
- IfFileExists "$0\B+.exe" 0 legacy_path
+ IfFileExists "$0\${EXE}" found_inst 0
+ IfFileExists "$0\${OLDEXE}" 0 legacy_path
+ found_inst:
  StrCpy $INSTDIR $0
  Goto path_ready
  legacy_path:
@@ -55,7 +59,9 @@ Function .onInit
  ${GetFileName} "$0" $1
  StrCmp $1 "Uninstall Bplus.exe" 0 path_ready
  ${GetParent} "$0" $1
- IfFileExists "$1\B+.exe" 0 path_ready
+ IfFileExists "$1\${EXE}" found_leg 0
+ IfFileExists "$1\${OLDEXE}" 0 path_ready
+ found_leg:
  StrCpy $INSTDIR $1
  path_ready:
  ; Move an install from the old default folder into the Bplus Software parent. Custom folders stay where they are.
@@ -69,12 +75,12 @@ FunctionEnd
 
 !macro RegisterType EXT
  WriteRegStr HKCU "Software\Classes\Bplus.${EXT}" "" "B+ ${EXT} media"
- WriteRegStr HKCU "Software\Classes\Bplus.${EXT}\DefaultIcon" "" '$\"$INSTDIR\B+.exe$\",0'
- WriteRegStr HKCU "Software\Classes\Bplus.${EXT}\shell\open\command" "" '$\"$INSTDIR\B+.exe$\" -- $\"%1$\"'
+ WriteRegStr HKCU "Software\Classes\Bplus.${EXT}\DefaultIcon" "" '$\"$INSTDIR\${EXE}$\",0'
+ WriteRegStr HKCU "Software\Classes\Bplus.${EXT}\shell\open\command" "" '$\"$INSTDIR\${EXE}$\" -- $\"%1$\"'
  DeleteRegKey HKCU "Software\Classes\Bplus.${EXT}\shell\open\ddeexec"
  WriteRegStr HKCU "Software\Bplus\Capabilities\FileAssociations" ".${EXT}" "Bplus.${EXT}"
  WriteRegNone HKCU "Software\Classes\.${EXT}\OpenWithProgids" "Bplus.${EXT}"
- WriteRegStr HKCU "Software\Classes\Applications\B+.exe\SupportedTypes" ".${EXT}" ""
+ WriteRegStr HKCU "Software\Classes\Applications\${EXE}\SupportedTypes" ".${EXT}" ""
 !macroend
 !macro RemoveType EXT
  DeleteRegKey HKCU "Software\Classes\Bplus.${EXT}"
@@ -83,22 +89,39 @@ FunctionEnd
 
 !macro EnsureClosed SUFFIX
  retry_${SUFFIX}:
- ; Include portable copies: they also run as B+.exe outside the install folder.
+ ; Include portable copies. Check both the current exe name and the old B+.exe name (upgrade from older installs).
  ; If tasklist is unavailable, retain the executable-lock check below.
- nsExec::ExecToStack /TIMEOUT=5000 '$\"$SYSDIR\tasklist.exe$\" /FI $\"IMAGENAME eq B+.exe$\" /NH /FO CSV'
+ nsExec::ExecToStack /TIMEOUT=5000 '$\"$SYSDIR\tasklist.exe$\" /FI $\"IMAGENAME eq ${EXE}$\" /NH /FO CSV'
+ Pop $1
+ Pop $2
+ StrCmp $1 "0" 0 old_${SUFFIX}
+ !if "${SUFFIX}" == "uninstall"
+  ${UnStrStr} $3 $2 '$\"${EXE}$\"'
+ !else
+  ${StrStr} $3 $2 '$\"${EXE}$\"'
+ !endif
+ StrCmp $3 "" old_${SUFFIX} busy_${SUFFIX}
+ old_${SUFFIX}:
+ nsExec::ExecToStack /TIMEOUT=5000 '$\"$SYSDIR\tasklist.exe$\" /FI $\"IMAGENAME eq ${OLDEXE}$\" /NH /FO CSV'
  Pop $1
  Pop $2
  StrCmp $1 "0" 0 filecheck_${SUFFIX}
  !if "${SUFFIX}" == "uninstall"
-  ${UnStrStr} $3 $2 '$\"B+.exe$\"'
+  ${UnStrStr} $3 $2 '$\"${OLDEXE}$\"'
  !else
-  ${StrStr} $3 $2 '$\"B+.exe$\"'
+  ${StrStr} $3 $2 '$\"${OLDEXE}$\"'
  !endif
  StrCmp $3 "" filecheck_${SUFFIX} busy_${SUFFIX}
  filecheck_${SUFFIX}:
- IfFileExists "$INSTDIR\B+.exe" 0 closed_${SUFFIX}
+ IfFileExists "$INSTDIR\${EXE}" 0 filecheck2_${SUFFIX}
  ClearErrors
- FileOpen $0 "$INSTDIR\B+.exe" a
+ FileOpen $0 "$INSTDIR\${EXE}" a
+ IfErrors busy_${SUFFIX}
+ FileClose $0
+ filecheck2_${SUFFIX}:
+ IfFileExists "$INSTDIR\${OLDEXE}" 0 closed_${SUFFIX}
+ ClearErrors
+ FileOpen $0 "$INSTDIR\${OLDEXE}" a
  IfErrors busy_${SUFFIX}
  FileClose $0
  Goto closed_${SUFFIX}
@@ -115,9 +138,12 @@ Section "B+"
  SetOutPath "$INSTDIR"
  WriteRegStr HKCU "Software\Bplus\Capabilities" "ApplicationName" "B+ Media Player"
  WriteRegStr HKCU "Software\Bplus\Capabilities" "ApplicationDescription" "Offline video and audio player"
- WriteRegStr HKCU "Software\Bplus\Capabilities" "ApplicationIcon" '$\"$INSTDIR\B+.exe$\",0'
+ WriteRegStr HKCU "Software\Bplus\Capabilities" "ApplicationIcon" '$\"$INSTDIR\${EXE}$\",0'
  WriteRegStr HKCU "Software\RegisteredApplications" "Bplus" "Software\Bplus\Capabilities"
  File /r "../dist/win-unpacked/*"
+ ; Rename migration (1.0.35): old installs ran as B+.exe. Remove it and its old registry entry; shortcuts and associations are rewritten below.
+ Delete "$INSTDIR\${OLDEXE}"
+ DeleteRegKey HKCU "Software\Classes\Applications\${OLDEXE}"
  ; v1.7 feature removed: delete bundled whisper engine and any downloaded model.
  RMDir /r "$INSTDIR\resources\whisper"
  RMDir /r "$APPDATA\bplus-player\whisper-models"
@@ -136,17 +162,17 @@ Section "B+"
  Delete "$SMPROGRAMS\B+ Media Player\B+ Media Player.lnk"
  RMDir "$SMPROGRAMS\B+ Media Player"
  CreateDirectory "$SMPROGRAMS\B+ Media Player"
- CreateShortcut "$SMPROGRAMS\B+ Media Player\B+ Media Player.lnk" "$INSTDIR\B+.exe"
- CreateShortcut "$DESKTOP\B+ Media Player.lnk" "$INSTDIR\B+.exe"
+ CreateShortcut "$SMPROGRAMS\B+ Media Player\B+ Media Player.lnk" "$INSTDIR\${EXE}"
+ CreateShortcut "$DESKTOP\B+ Media Player.lnk" "$INSTDIR\${EXE}"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "DisplayName" "B+ Media Player"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "Publisher" "Bplus Software"
- WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "DisplayVersion" "1.0.34"
+ WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "DisplayVersion" "1.0.35"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "UninstallString" '$\"$INSTDIR\Uninstall Bplus.exe$\"'
- WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "DisplayIcon" "$INSTDIR\B+.exe"
+ WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "DisplayIcon" "$INSTDIR\${EXE}"
  WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "NoModify" 1
  WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "NoRepair" 1
- WriteRegStr HKCU "Software\Classes\Applications\B+.exe" "FriendlyAppName" "B+ Media Player"
- WriteRegStr HKCU "Software\Classes\Applications\B+.exe\shell\open\command" "" '$\"$INSTDIR\B+.exe$\" -- $\"%1$\"'
+ WriteRegStr HKCU "Software\Classes\Applications\${EXE}" "FriendlyAppName" "B+ Media Player"
+ WriteRegStr HKCU "Software\Classes\Applications\${EXE}\shell\open\command" "" '$\"$INSTDIR\${EXE}$\" -- $\"%1$\"'
  !insertmacro RegisterType mp4
  !insertmacro RegisterType m4v
  !insertmacro RegisterType mov
@@ -242,7 +268,8 @@ Section "Uninstall"
  DeleteRegValue HKCU "Software\Bplus" "AppId"
  DeleteRegKey HKCU "Software\Bplus\Capabilities"
  DeleteRegValue HKCU "Software\RegisteredApplications" "Bplus"
- DeleteRegKey HKCU "Software\Classes\Applications\B+.exe"
+ DeleteRegKey HKCU "Software\Classes\Applications\${EXE}"
+ DeleteRegKey HKCU "Software\Classes\Applications\${OLDEXE}"
  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus"
  RMDir /r "$INSTDIR"
  ; Shared parent for all B+ programs: removed only when empty (RMDir without /r).

@@ -33,7 +33,7 @@
  if(!['cover','spectrum','wave','line','dots','ripple','logo'].includes(prefs.vizStyle))prefs.vizStyle='cover';
  if(!['small','medium','large'].includes(prefs.vizSize))prefs.vizSize='small';
  prefs.opacity=Math.min(100,Math.max(65,Number(prefs.opacity)||100));
- prefs.shade=Math.max(-1,Math.min(100,Math.round(Number(prefs.shade))));if(isNaN(prefs.shade))prefs.shade=-1;if(prefs.shade>=50&&prefs.shade<=60)prefs.shade=prefs.shade<55?49:61; // mid-grey range removed: no text color reads well there
+ prefs.shade=Math.max(-1,Math.min(100,Math.round(Number(prefs.shade))));if(isNaN(prefs.shade))prefs.shade=-1;if(prefs.shade>=50&&prefs.shade<=69)prefs.shade=prefs.shade<60?49:70; // mid-grey range removed: no text color reads well there
  if(stored.shortcutSnapshot==='c'&&!('shortcutNormal' in stored))prefs.shortcutSnapshot='v'; // C is now Normal speed; the old default snapshot key moves to V
  // Preserve older custom keys before assigning defaults to the newly added actions.
  const used=new Set();Object.keys(defaults).filter(k=>k.startsWith('shortcut')).sort((a,b)=>Number(b in stored)-Number(a in stored)).forEach(k=>{if(!keyChoices.includes(prefs[k])||used.has(prefs[k]))prefs[k]=[defaults[k],...keyChoices].find(v=>!used.has(v));used.add(prefs[k]);});
@@ -56,13 +56,13 @@
   const root=document.documentElement.style;
   const baseTheme=prefs.theme==='system'?systemTheme:prefs.theme;
   let theme=baseTheme;
-  const shadeVars=['--bg','--chrome','--chrome-2','--video-bg','--text','--text-dim','--text-faint','--border','--hover','--panel','--panel-border','--panel-head','--panel-nav','--panel-text'];
+  const shadeVars=['--bg','--chrome','--chrome-2','--video-bg','--text','--text-dim','--text-faint','--border','--hover','--panel','--panel-border','--panel-head','--panel-nav','--panel-text','--ctl-bg','--ctl-fg','--ctl-border'];
   if(prefs.shade>=0){
     // Theme shade slider: 0 = white ... 100 = black; every surface derives from one lightness.
     const L=0.97-prefs.shade*0.0093;
     const grey=x=>{const v=Math.round(Math.min(1,Math.max(0,x))*255);return `rgb(${v},${v},${v})`};
     // pick light or dark text by which one reads better on the surfaces at this shade (was: a fixed switch at the middle)
-    const surfN=[L,L+.045,L+.085,L-.07,L+.05,L+.09].map(x=>{const v=Math.round(Math.min(1,Math.max(0,x))*255);return[v,v,v]});
+    const surfN=[L,L+.045,L+.085,L+.05,L+.09] /* text never sits on the video area, so it is left out */.map(x=>{const v=Math.round(Math.min(1,Math.max(0,x))*255);return[v,v,v]});
     const dark=minRatio('#e6e6e6',surfN)>=minRatio('#14161a',surfN);
     theme=dark?'dark':'light';
     root.setProperty('--bg',grey(L));
@@ -75,11 +75,15 @@
     root.setProperty('--panel-border',dark?'rgba(255,255,255,.16)':'rgba(0,0,0,.18)');
     {const ext=dark?255:0;const surf=surfN;
      const tx=ensureRatio(dark?'#e6e6e6':'#14161a',surf,7,ext),cT=minRatio(tx,surf);
-     const dimMin=Math.min(4.5,1+(cT-1)*.85),faintMin=Math.min(3,1+(cT-1)*.65);
+     const dimMin=Math.min(4.5,1+(cT-1)*.85),faintMin=Math.min(4,1+(cT-1)*.65);
      root.setProperty('--panel-text',rgbStr(ensureRatio(dark?'#dddddd':'#1a1c20',surf,7,ext)));
      root.setProperty('--text',rgbStr(tx));
      root.setProperty('--text-dim',rgbStr(ensureRatio(dark?'#a8a8a8':'#3a3d44',surf,dimMin,ext)));
      root.setProperty('--text-faint',rgbStr(ensureRatio(dark?'#8a8a8a':'#555962',surf,faintMin,ext)));
+     {const gv=x=>{const v=Math.round(Math.min(1,Math.max(0,x))*255);return[v,v,v]};const cb=gv(dark?L-.09:L+.12),pn=gv(L+.05); // dropdown boxes graduate with the shade: box a step away from the panel, text and outline checked against it
+      root.setProperty('--ctl-bg',rgbStr(cb));
+      root.setProperty('--ctl-fg',rgbStr(ensureRatio(dark?'#e6e6e6':'#14161a',[cb],5,ext)));
+      root.setProperty('--ctl-border',rgbStr(ensureRatio(dark?'#a0a0a0':'#555555',[cb,pn],3,ext)))}
      window.__shadeSurf=surf;window.__shadeExt=ext}
     root.setProperty('--border',dark?'rgba(255,255,255,.06)':'rgba(0,0,0,.1)');
     root.setProperty('--hover',dark?'rgba(255,255,255,.07)':'rgba(0,0,0,.06)');
@@ -97,6 +101,7 @@
   const rgb=[1,3,5].map(i=>parseInt(effAccent.slice(i,i+2),16));
   root.setProperty('--accent',effAccent);
   root.setProperty('--accent-viz',theme==='light'?effAccent:prefs.accent); // visualizer ink must contrast with the video area, which follows the shade
+  {const sf2=window.__shadeSurf||(theme==='light'?[[222,223,225],[238,238,239]]:[[33,33,33],[43,43,43]]),ex2=window.__shadeExt!=null?window.__shadeExt:(theme==='light'?0:255);root.setProperty('--accent-text',rgbStr(ensureRatio(effAccent,sf2,4.5,ex2)))} // accent used as text or icon colour: pushed to 4.5:1 on the surfaces where it can be
   root.setProperty('--accent-soft',`rgba(${rgb.join(',')},0.14)`);
   root.setProperty('--accent-overlay',`rgba(${rgb.join(',')},0.92)`);
   root.setProperty('--accent-light',`rgb(${rgb.map(x=>Math.round(document.documentElement.dataset.theme==='light'?x*.55:x+(255-x)*.52)).join(',')})`);
@@ -120,7 +125,7 @@
  const ranges={opacity:[65,100,1,'%'],brightness:[25,200,1,'%'],contrast:[25,200,1,'%'],saturation:[0,200,1,'%'],hue:[-180,180,1,'°'],boost:[0,200,1,'%'],bass:[-12,12,1,'dB'],mid:[-12,12,1,'dB'],treble:[-12,12,1,'dB'],seekStep:[1,60,1,'s'],subSize:[14,54,1,'px'],subBottom:[0,40,1,'%'],subSide:[0,30,1,'%'],subDelay:[-600,600,.5,'s']};
  function t(k){const extra={theme:['السمة','Theme'],shade:['درجة السمة','Theme shade'],opacity:['عتامة النافذة','Window opacity'],shortcutFsCycle:['ملء الشاشة (تدرّج)','Fullscreen steps'],shortcutNext:['التالي','Next'],shortcutPrev:['السابق','Previous'],shortcutStop:['إيقاف','Stop'],shortcutSub:['إظهار الترجمة','Toggle subtitles'],shortcutSubEarlier:['تقديم الترجمة','Subtitles earlier'],shortcutSubLater:['تأخير الترجمة','Subtitles later'],shortcutPlaylist:['قائمة التشغيل','Playlist'],shortcutSettings:['الإعدادات','Settings'],shortcutSnapshot:['لقطة شاشة','Snapshot'],recentOn:['حفظ الملفات الحديثة','Remember recent files'],recentMax:['عدد الملفات المحفوظة','Files to keep'],shortcutSlower:['إبطاء الفيديو','Slower'],shortcutFaster:['تسريع الفيديو','Faster'],shortcutNormal:['السرعة العادية','Normal speed'],shortcutSeekForward:['تقديم','Seek forward'],shortcutSeekBack:['تأخير','Seek back'],shortcutVolumeUp:['رفع الصوت','Volume up'],shortcutVolumeDown:['خفض الصوت','Volume down'],eqPreset:['إعداد المعادل المسبق','Equalizer preset'],normalize:['تسوية مستوى الصوت (تقليل الفروق بين الهادئ والعالي)','Normalize volume (reduce loud and quiet differences)'],dblAction:['النقر المزدوج على الفيديو','Double click on the video'],midMute:['زر الفأرة الأوسط يكتم الصوت','Middle mouse button mutes'],perFileVideo:['حفظ ضبط الصورة ونسبة العرض لكل ملف','Remember picture and aspect settings per file'],playlistKeep:['تذكر قائمة التشغيل بين مرات التشغيل','Remember the playlist between sessions'],rememberTracks:['تذكر لغة الصوت والترجمة لكل مجلد','Remember audio and subtitle language per folder']};return labels[prefs.language][k]||extra[k]?.[prefs.language==='ar'?0:1]||k}
  function row(key){let r=document.createElement('label');r.className='setting-row';let label=document.createElement('span');label.textContent=t(key);r.append(label);let control=document.createElement('div');control.className='setting-control';let input=document.createElement('input');input.dataset.pref=key;
-  if(key==='shade'){input.type='range';input.min=0;input.max=100;input.step=1;input.value=prefs.shade<0?(document.documentElement.dataset.theme==='light'?10:90):prefs.shade;let output=document.createElement('output');input.dataset.prev=input.value;output.textContent=prefs.shade<0?(prefs.language==='ar'?'تلقائي':'Auto'):prefs.shade+'%';input.oninput=()=>{let v=Number(input.value);const pv=Number(input.dataset.prev||input.value);if(v>=50&&v<=60)v=Math.abs(v-pv)<=1?(v>pv?61:49):(v<55?49:61);input.value=v;input.dataset.prev=v;prefs.shade=v;output.textContent=input.value+'%';save()};control.append(input,output)}
+  if(key==='shade'){input.type='range';input.min=0;input.max=100;input.step=1;input.value=prefs.shade<0?(document.documentElement.dataset.theme==='light'?10:90):prefs.shade;let output=document.createElement('output');input.dataset.prev=input.value;output.textContent=prefs.shade<0?(prefs.language==='ar'?'تلقائي':'Auto'):prefs.shade+'%';input.oninput=()=>{let v=Number(input.value);const pv=Number(input.dataset.prev||input.value);if(v>=50&&v<=69)v=Math.abs(v-pv)<=1?(v>pv?70:49):(v<60?49:70);input.value=v;input.dataset.prev=v;prefs.shade=v;output.textContent=input.value+'%';save()};control.append(input,output)}
   else if(ranges[key]){let [min,max,step,unit]=ranges[key];input.type='range';input.min=min;input.max=max;input.step=step;input.value=prefs[key];let output=document.createElement('output');output.textContent=prefs[key]+unit;input.oninput=()=>{prefs[key]=Number(input.value);output.textContent=input.value+unit;if(['boost','bass','mid','treble'].includes(key))audio();if(['bass','mid','treble'].includes(key)&&prefs.eqPreset!=='custom'){prefs.eqPreset='custom';const sp=content.querySelector('select[data-pref=eqPreset]');if(sp)sp.value='custom'}save();if(key==='subDelay'||key==='subBottom'||key==='subSide')syncDelay();if(key==='subDelay')subSaveSoon()};control.append(input,output)}
   else if(typeof defaults[key]==='boolean'){input.type='checkbox';input.checked=prefs[key];input.onchange=()=>{prefs[key]=input.checked;save();if(key==='recentOn')recent.refresh();if(key==='trayMin'&&window.bplus.setTray)window.bplus.setTray(prefs.trayMin)};control.append(input)}
   else if(key==='subColor'){input.type='color';input.value=prefs[key];input.oninput=()=>{prefs[key]=input.value;save()};control.append(input)}
@@ -243,7 +248,7 @@
    note(en?'Updates are downloaded from the official B+ page on GitHub. Your settings are kept when updating.':'تُنزَّل التحديثات من صفحة B+ الرسمية على GitHub. تُحفظ إعداداتك عند التحديث.');
   }
   if(active==='about'){content.style.textAlign='center';}else{content.style.textAlign='start';}
-  if(active==='about'){let logo=document.createElement('div');logo.className='about-logo';logo.textContent='B+';content.append(logo);note('B+ 1.0.34');note(prefs.language==='ar'?'تم تطوير البرنامج بواسطة':'Developed by');let identity=document.createElement('div');identity.className='about-identity';identity.dir='auto';identity.textContent=window.BPLUS_IDENTITY?.name||'[الاسم قيد التأكيد]';content.append(identity);note(window.BPLUS_IDENTITY?.email||'[البريد قيد التأكيد]');note(prefs.language==='ar'?'الرجاء الدعاء لوالدي (حلمي سعدون) بالرحمة والمغفرة':'Please pray for my father (Helmy Sadoun) for mercy and forgiveness');aboutApps();note(prefs.language==='ar'?'واجهة أصلية. بدون إعلانات أو تفعيل. مبني على \u2066Electron\u2069 و\u2066Chromium\u2069. محرك \u2066FFmpeg\u2069 منفصل ومرفق. تحتفظ المكونات الخارجية برخصها.':'Original interface. No ads or activation. Built with Electron, Chromium and FFmpeg. Third-party licenses apply.');}
+  if(active==='about'){let logo=document.createElement('div');logo.className='about-logo';logo.textContent='B+';content.append(logo);note('B+ 1.0.35');note(prefs.language==='ar'?'تم تطوير البرنامج بواسطة':'Developed by');let identity=document.createElement('div');identity.className='about-identity';identity.dir='auto';identity.textContent=window.BPLUS_IDENTITY?.name||'[الاسم قيد التأكيد]';content.append(identity);note(window.BPLUS_IDENTITY?.email||'[البريد قيد التأكيد]');note(prefs.language==='ar'?'الرجاء الدعاء لوالدي (حلمي سعدون) بالرحمة والمغفرة':'Please pray for my father (Helmy Sadoun) for mercy and forgiveness');aboutApps();note(prefs.language==='ar'?'واجهة أصلية. بدون إعلانات أو تفعيل. مبني على \u2066Electron\u2069 و\u2066Chromium\u2069. محرك \u2066FFmpeg\u2069 منفصل ومرفق. تحتفظ المكونات الخارجية برخصها.':'Original interface. No ads or activation. Built with Electron, Chromium and FFmpeg. Third-party licenses apply.');}
  }
  function aboutApps(){const ar=prefs.language==='ar';const sec=document.createElement('div');sec.className='about-apps';sec.dir=ar?'rtl':'ltr';
   const row=document.createElement('div');row.className='about-links';[['github','GitHub'],['mail',ar?'راسلني':'Email'],['facebook','Facebook'],['youtube','YouTube']].forEach(([k,l])=>{const b=document.createElement('button');b.type='button';b.className='settings-action';b.textContent=l;b.onclick=()=>window.bplus.openAbout(k);row.append(b)});sec.append(row);content.append(sec)}
@@ -393,4 +398,10 @@ const actions={shortcutSlower:()=>rateBump(0.8),shortcutFaster:()=>rateBump(1.25
  window.bplus.appVersion().then(v=>{window.BPLUS_APP_VERSION=v});
  setTimeout(async()=>{try{if(prefs.updateAuto===false)return;const r=await window.bplus.updateCheck(!!prefs.updatePre);if(r&&r.status==='available')window.bplus.updatePrompt(r)}catch(e){}},7000);
  playlistEl.classList.toggle('hidden',!prefs.playlist);apply();translateChrome();BPLUS_I18N.setLang(prefs.uiLang);window.BPLUS_SETTINGS={open,close,prefs,apply,save,audio,applyAudio,overlay,getAudio:()=>({ctx,gain,eq,analyser}),syncDelay};
+})();
+;(function(){ // fill portion of the custom sliders
+ const sync=el=>{const mn=+el.min||0,mx=el.max===''?100:+el.max,v=+el.value;el.style.setProperty('--p',(mx>mn?Math.max(0,Math.min(100,(v-mn)/(mx-mn)*100)):0)+'%')};
+ const all=()=>document.querySelectorAll('input[type=range]').forEach(sync);
+ document.addEventListener('input',e=>{if(e.target&&e.target.type==='range')sync(e.target)},true);
+ setInterval(all,300);all();
 })();
