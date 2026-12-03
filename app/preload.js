@@ -4,6 +4,8 @@ contextBridge.exposeInMainWorld('bplus', {
   prepareMedia:(p,force,audioIdx)=>ipcRenderer.invoke('media:prepare',p,force,audioIdx),
   probeMedia:(p)=>ipcRenderer.invoke('media:probe',p),
   extractSubtitle:(p,n)=>ipcRenderer.invoke('media:extract-sub',p,n),
+  setFullscreen:(flag)=>ipcRenderer.invoke('window:fullscreen',!!flag),
+  onFullscreen:cb=>ipcRenderer.on('window:fullscreen-changed',(e,on)=>cb(on)),
   setMini:(flag)=>ipcRenderer.invoke('window:mini',flag),
   cancelPreparation:()=>ipcRenderer.invoke('media:cancel'),
   clearMediaCache:()=>ipcRenderer.invoke('media:clear-cache'),

@@ -244,10 +244,17 @@ function setRate(i) {
   player.playbackRate = RATES[i];
 }
 
-function toggleFullscreen() {
-  if (document.fullscreenElement) document.exitFullscreen();
-  else document.documentElement.requestFullscreen();
+/* 1.0.37: fullscreen is driven by the main process (win.setFullScreen), not the HTML Fullscreen API,
+   so the window always covers the whole screen including the Windows taskbar, however many times it is toggled. */
+const FS = { on: false };
+function applyFsState(on) {
+  on = !!on; FS.on = on;
+  document.documentElement.classList.toggle('fs-on', on);
+  if (!on) setPureFs(false);
 }
+function fsSet(flag) { return window.bplus.setFullscreen(!!flag).then(applyFsState).catch(() => {}); }
+window.bplus.onFullscreen(applyFsState);
+function toggleFullscreen() { fsSet(!FS.on); }
 
 /* ---------- Clean fullscreen: hide all bars, peek on mouse move ---------- */
 let pureFs = false, peekTimer = null;
@@ -259,7 +266,7 @@ function setPureFs(on) {
 }
 /* Playlist: in clean fullscreen it is a drawer over the video (own state), otherwise the normal side panel. */
 function togglePlaylist() {
-  if (pureFs && document.fullscreenElement) {
+  if (pureFs && FS.on) {
     const open = document.body.classList.toggle('fs-pl-open');
     if (open) playlistEl.classList.remove('hidden');
     return;
@@ -268,8 +275,8 @@ function togglePlaylist() {
 }
 function togglePureFullscreen() {
   const en = window.bplusPrefs?.language === 'en';
-  if (!document.fullscreenElement) {
-    document.documentElement.requestFullscreen().then(() => { setPureFs(true); showOsd(en ? 'Clean fullscreen: move the mouse to show bars' : 'ملء الشاشة بدون قوائم: حرّك الماوس لإظهار القوائم'); }).catch(() => {});
+  if (!FS.on) {
+    fsSet(true).then(() => { if (!FS.on) return; setPureFs(true); showOsd(en ? 'Clean fullscreen: move the mouse to show bars' : 'ملء الشاشة بدون قوائم: حرّك الماوس لإظهار القوائم'); });
   } else {
     setPureFs(!pureFs);
     showOsd(pureFs ? (en ? 'Clean view: bars hidden' : 'عرض نظيف: القوائم مخفية') : (en ? 'Bars visible' : 'القوائم ظاهرة'));
@@ -278,14 +285,14 @@ function togglePureFullscreen() {
 /* Enter cycle: window -> fullscreen -> clean fullscreen -> window */
 function cycleFullscreen() {
   const en = window.bplusPrefs?.language === 'en';
-  if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+  if (!FS.on) fsSet(true);
   else if (!pureFs) { setPureFs(true); showOsd(en ? 'Clean fullscreen: move the mouse to show bars' : 'ملء الشاشة بدون قوائم: حرّك الماوس لإظهار القوائم'); }
-  else document.exitFullscreen();
+  else fsSet(false);
 }
-document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) setPureFs(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && FS.on && !e.defaultPrevented && !(window.BPLUS_X && BPLUS_X.mini)) { const t = e.target; if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return; fsSet(false); } });
 let fsHideTimer = null, fsCursorTimer = null;
 document.addEventListener('mousemove', (e) => {
-  if (!pureFs || !document.fullscreenElement) return;
+  if (!pureFs || !FS.on) return;
   const onBar = e.target.closest && e.target.closest('#titlebar, #controls');
   const edge = e.clientY <= 6 || e.clientY >= window.innerHeight - 6;
   if (onBar || edge) {
@@ -1572,3 +1579,34 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('#controls button, #titlebar button, #playlist button, #pl-head button');
   if (b && b.blur) b.blur();
 });
+
+/* ---------- 1.0.37 top-bar extras: snapshot, mini window, window opacity slider ---------- */
+(function () {
+  $('tb-snap').onclick = () => takeSnapshot();
+  $('tb-subs').onclick = () => $('b-subvis').click();
+  $('tb-pl').onclick = () => togglePlaylist();
+  $('tb-speed').onclick = () => $('b-speed').click();
+  $('tb-stop').onclick = () => $('b-stop').click();
+  $('tb-ab').onclick = () => document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyA', key: 'a', bubbles: true }));
+  $('tb-mini').onclick = () => { if (window.BPLUS_X) BPLUS_X.toggleMini(); };
+  const pop = document.createElement('div'); pop.id = 'op-pop'; pop.hidden = true;
+  pop.innerHTML = '<div class="op-head"><span id="op-title"></span><output id="op-val"></output></div><input id="op-range" type="range" min="65" max="100" step="1">';
+  document.body.appendChild(pop);
+  const rng = pop.querySelector('#op-range'), val = pop.querySelector('#op-val');
+  const close = () => { pop.hidden = true; document.removeEventListener('mousedown', outside, true); };
+  function outside(e) { if (!pop.contains(e.target) && !e.target.closest('#tb-opacity')) close(); }
+  $('tb-opacity').onclick = () => {
+    if (!pop.hidden) { close(); return; }
+    const en = window.bplusPrefs?.language === 'en';
+    pop.querySelector('#op-title').textContent = en ? 'Window opacity' : 'شفافية النافذة';
+    pop.dir = en ? 'ltr' : 'rtl';
+    rng.value = window.bplusPrefs.opacity; val.textContent = rng.value + '%';
+    const r = $('tb-opacity').getBoundingClientRect();
+    pop.hidden = false;
+    pop.style.top = (r.bottom + 4) + 'px';
+    pop.style.left = Math.max(8, Math.min(r.left, window.innerWidth - pop.offsetWidth - 8)) + 'px';
+    document.addEventListener('mousedown', outside, true);
+  };
+  rng.oninput = () => { val.textContent = rng.value + '%'; window.bplusPrefs.opacity = +rng.value; BPLUS_SETTINGS.save(); };
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) { e.stopPropagation(); close(); } }, true);
+})();
