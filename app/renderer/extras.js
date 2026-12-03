@@ -165,11 +165,12 @@
   };
 
   /* ---------- List popup (used by the track, chapter and aspect menus) ---------- */
-  let listEl = null;
-  function closeList() { if (listEl) { listEl.remove(); listEl = null; document.removeEventListener('mousedown', listOut, true); document.removeEventListener('keydown', listKey, true); } }
+  let listEl = null, listCloseT = 0, listOpenT = 0, listGen = 0, listParent = null;
+  function scheduleListClose() { clearTimeout(listCloseT); listCloseT = setTimeout(closeList, 260); }
+  function closeList() { clearTimeout(listCloseT); clearTimeout(listOpenT); listGen++; if (listParent) { listParent.classList.remove('sub-open'); listParent = null; } if (listEl) { listEl.remove(); listEl = null; document.removeEventListener('mousedown', listOut, true); document.removeEventListener('keydown', listKey, true); } }
   function listOut(e) { if (listEl && !listEl.contains(e.target)) closeList(); }
   function listKey(e) { if (e.key === 'Escape') { e.stopPropagation(); closeList(); } }
-  function openList(rect, items, note) {
+  function openList(rect, items, note, mark) {
     closeList();
     const el = document.createElement('div'); el.id = 'x-list'; el.dir = document.documentElement.dir || 'rtl';
     if (note) { const n = document.createElement('div'); n.className = 'x-note'; n.textContent = note; el.appendChild(n); }
@@ -178,19 +179,30 @@
       if (it.disabled) { d.style.opacity = '.5'; d.onclick = (ev) => ev.stopPropagation(); }
     });
     document.body.appendChild(el); listEl = el;
+    el.addEventListener('mouseenter', () => clearTimeout(listCloseT));
+    el.addEventListener('mouseleave', () => scheduleListClose());
     const w = el.offsetWidth, h = el.offsetHeight;
-    el.style.left = Math.max(4, Math.min(rect.left, innerWidth - w - 4)) + 'px';
-    el.style.top = Math.max(4, Math.min(rect.top, innerHeight - h - 4)) + 'px';
+    let x, y;
+    if (rect.menu) { // beside the parent item, on the side the menu opens toward; flip if there is no room
+      const mr = rect.menu, ir = rect.item, rtl = el.dir === 'rtl';
+      x = rtl ? mr.left - w + 3 : mr.right - 3;
+      if (x < 4) x = mr.right - 3;
+      if (x + w > innerWidth - 4) x = mr.left - w + 3;
+      y = ir.top - 5;
+    } else { x = rect.left; y = rect.top; }
+    el.style.left = Math.max(4, Math.min(x, innerWidth - w - 4)) + 'px';
+    el.style.top = Math.max(4, Math.min(y, innerHeight - h - 8)) + 'px';
+    if (mark) mark();
     setTimeout(() => { document.addEventListener('mousedown', listOut, true); document.addEventListener('keydown', listKey, true); }, 0);
   }
 
-  async function audioList(rect) {
+  async function audioList(rect, mark) {
     const item = playlist[current]; const info = await getInfo(item);
-    if (!info || !info.audio || !info.audio.length) { openList(rect, [], L('لا تتوفر معلومات المسارات لهذا الملف', 'No track information for this file')); return; }
+    if (!info || !info.audio || !info.audio.length) { openList(rect, [], L('لا تتوفر معلومات المسارات لهذا الملف', 'No track information for this file'), mark); return; }
     openList(rect, info.audio.map((a) => ({ label: trackLabel(a), checked: a.n === cur.audio, fn: () => { if (a.n !== cur.audio) X.setAudio(a.n); } })),
-      info.audio.length < 2 ? L('هذا الملف فيه مسار صوتي واحد', 'This file has one audio track') : null);
+      info.audio.length < 2 ? L('هذا الملف فيه مسار صوتي واحد', 'This file has one audio track') : null, mark);
   }
-  async function subList(rect) {
+  async function subList(rect, mark) {
     const item = playlist[current]; const info = await getInfo(item);
     const items = [{ label: L('بدون ترجمة', 'No subtitles'), checked: !curSub, fn: () => { clearSubtitle(); cur.sub = -1; cur.subOff = true; rememberTrack('s', 'off'); showOsd(L('الترجمة: إيقاف', 'Subtitles: off')); } }];
     if (curSub && cur.sub < 0) items.push({ label: curSub.name, checked: true });
@@ -198,16 +210,18 @@
       items.push(s.text ? { label: trackLabel(s), checked: cur.sub === s.n && !!curSub, fn: () => X.setSub(s.n) }
         : { label: trackLabel(s) + L(' (صورية، غير مدعومة)', ' (image based, not supported)'), disabled: true });
     });
-    openList(rect, items);
+    openList(rect, items, null, mark);
   }
-  function chaptersList(rect) {
+  function chaptersList(rect, mark) {
     const t = player.currentTime || 0; let on = -1; chapters.forEach((c, i) => { if (c.start <= t + 0.3) on = i; });
-    openList(rect, chapters.map((c, i) => ({ label: (i + 1) + '. ' + (c.title || L('فصل', 'Chapter') + ' ' + (i + 1)), sc: '\u2066' + fmt(c.start) + '\u2069', checked: i === on, fn: () => { player.currentTime = c.start; } })));
+    openList(rect, chapters.map((c, i) => ({ label: (i + 1) + '. ' + (c.title || L('فصل', 'Chapter') + ' ' + (i + 1)), sc: '\u2066' + fmt(c.start) + '\u2069', checked: i === on, fn: () => { player.currentTime = c.start; } })), null, mark);
   }
-  function aspectList(rect) {
+  function aspectList(rect, mark) {
     const opts = [['auto', L('تلقائي', 'Auto')], ['16:9', '16:9'], ['4:3', '4:3'], ['21:9', '21:9'], ['1:1', '1:1'], ['cover', L('تعبئة مع اقتصاص', 'Fill and crop')], ['stretch', L('تمديد', 'Stretch')]];
-    openList(rect, opts.map(([k, lab]) => ({ label: lab, checked: X.aspect === k, fn: () => X.setAspect(k) })));
+    openList(rect, opts.map(([k, lab]) => ({ label: lab, checked: X.aspect === k, fn: () => X.setAspect(k) })), null, mark);
   }
+
+  X.closeList = closeList;
 
   /* ---------- Right-click menu entries ---------- */
   X.menuItems = (c) => {
@@ -216,8 +230,12 @@
     const sub = (label, icon, fn) => {
       const d = popItem(c, label, null, () => {}, { icon });
       const a = document.createElement('span'); a.className = 'sub-arrow'; a.textContent = arrow; d.appendChild(a);
-      d.onclick = (ev) => { ev.stopPropagation(); const r = c.getBoundingClientRect(); const rect = { left: r.left, top: r.top }; hidePops(); fn(rect); };
+      const show = () => { clearTimeout(listCloseT); clearTimeout(listOpenT); if (listParent === d && listEl) return; const gen = listGen + 1; const anchor = { item: d.getBoundingClientRect(), menu: c.getBoundingClientRect() }; fn(anchor, () => { if (listParent) listParent.classList.remove('sub-open'); listParent = d; d.classList.add('sub-open'); }); };
+      d.onclick = (ev) => { ev.stopPropagation(); show(); };
+      d.onmouseenter = () => { clearTimeout(listCloseT); clearTimeout(listOpenT); listOpenT = setTimeout(show, 180); };
+      d.onmouseleave = () => { clearTimeout(listOpenT); if (listEl) scheduleListClose(); };
     };
+    if (!c.dataset.xl) { c.dataset.xl = '1'; c.addEventListener('mouseover', (ev) => { const it = ev.target.closest && ev.target.closest('.pop-item'); if (it && !it.querySelector('.sub-arrow')) { clearTimeout(listOpenT); if (listEl) scheduleListClose(); } }); }
     sub(L('المسار الصوتي', 'Audio track'), 'm-text', audioList);
     sub(L('مسار الترجمة', 'Subtitle track'), 'm-sub', subList);
     if (chapters.length) sub(L('الفصول', 'Chapters'), 'm-list', chaptersList);

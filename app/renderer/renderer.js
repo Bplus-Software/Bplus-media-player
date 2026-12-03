@@ -360,13 +360,14 @@ function takeSnapshot() {
 /* ---------- Subtitles ---------- */
 
 function srtToVtt(srt) {
-  let t = srt.replace(/\r+/g, '').replace(/^﻿/, '');
-  t = 'WEBVTT\n\n' + t
-    .split(/\n\n+/)
-    .map(block => block.replace(/^\d+\n/, '').replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2'))
+  const t = srt.replace(/\r+/g, '').replace(/^\uFEFF/, '');
+  const pad = (n, w) => String(n).padStart(w, '0');
+  const tm = (h, m, s, ms) => pad(h, 2) + ':' + m + ':' + s + '.' + String(ms).padEnd(3, '0');
+  return 'WEBVTT\n\n' + t
+    .split(/\n[ \t]*\n+/) // blank lines may hold spaces
+    .map(block => block.replace(/^\s*\d+[ \t]*\n/, '').replace(/(\d{1,2}):(\d{2}):(\d{2})[,.](\d{1,3})/g, (a, h, m, s, ms) => tm(h, m, s, ms)).trim())
     .filter(block => block.includes('-->'))
-    .join('\n\n');
-  return t;
+    .join('\n\n') + '\n';
 }
 
 function clearSubtitle() {
@@ -825,8 +826,8 @@ setOffArmed(false);
 player.addEventListener('ended', () => {
   if (window.BPLUS_X ? BPLUS_X.endCheck() : offArmed) { startOffCountdown(); return; }
   if (repeatMode === 'one') return; /* native loop replays */
-  if (repeatMode === 'all' && !shuffleOn && current >= playlist.length - 1) { playAt(0); return; }
-  if (repeatMode === 'all' || window.bplusPrefs?.autoNext !== false) next();
+  if (repeatMode === 'all') { const i = nextIndex(); playAt(i < playlist.length ? i : 0); return; } // also covers shuffle with a single file
+  if (window.bplusPrefs?.autoNext !== false) next();
 });
 player.addEventListener('timeupdate', updateSeekUI);
 
@@ -1095,6 +1096,8 @@ function showPop(container, anchor, buildFn) {
   container.dir = document.documentElement.dir === 'ltr' ? 'ltr' : 'rtl';
   buildFn(container);
   container.hidden = false;
+  container.style.maxHeight = ''; container.style.overflowY = '';
+  if (container.offsetHeight > innerHeight - 8) { container.style.maxHeight = (innerHeight - 8) + 'px'; container.style.overflowY = 'auto'; } // tall menus scroll instead of running off the window
   const r = anchor.getBoundingClientRect();
   const mw = container.offsetWidth, mh = container.offsetHeight;
   let x = document.dir === 'rtl' ? r.right - mw : r.left;
@@ -1106,6 +1109,7 @@ function showPop(container, anchor, buildFn) {
 
 function hidePops() {
   closeRecentSub(true);
+  if (window.BPLUS_X && BPLUS_X.closeList) BPLUS_X.closeList();
   menuPop.hidden = true;
   ctxMenu.hidden = true;
 }
@@ -1172,6 +1176,9 @@ $('video-wrap').addEventListener('contextmenu', (e) => {
   });
 });
 document.addEventListener('click', hidePops);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (!menuPop.hidden || !ctxMenu.hidden)) { if (document.getElementById('x-list')) return; /* its own handler closes just the submenu first */ e.stopPropagation(); e.preventDefault(); if (!recentSub.hidden) closeRecentSub(true); else hidePops(); } }, true); // Esc closes any open menu
+window.addEventListener('blur', () => hidePops());
+window.addEventListener('resize', () => hidePops());
 
 /* ---------- Window controls ---------- */
 $('tb-purefs').onclick = togglePureFullscreen;
