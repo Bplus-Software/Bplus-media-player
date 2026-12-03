@@ -421,7 +421,7 @@
   /* ---------- Mini window ---------- */
   X.toggleMini = async () => {
     const flag = !X.mini;
-    if (flag && document.fullscreenElement) { try { await document.exitFullscreen(); } catch {} }
+    if (flag && FS.on) { try { await fsSet(false); } catch {} }
     try { const on = await window.bplus.setMini(flag); X.mini = !!on; } catch { return; }
     document.body.classList.toggle('mini', X.mini);
     showOsd(X.mini ? L('نافذة مصغّرة: اضغط Esc أو انقر بزر الفأرة الأيمن للعودة', 'Mini window: press Esc or right-click to go back') : L('النافذة العادية', 'Normal window'));

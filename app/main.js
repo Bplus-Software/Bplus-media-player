@@ -161,6 +161,7 @@ ipcMain.handle('app:version',()=>app.getVersion());
 ipcMain.handle('dialog:confirm',async(e,opts)=>{const r=await dialog.showMessageBox(win,{type:'warning',buttons:opts.buttons,defaultId:0,cancelId:1,title:opts.title,message:opts.message,detail:opts.detail});return r.response;});
 ipcMain.handle('media:trash',async(e,p)=>{try{await shell.trashItem(p);return {ok:true};}catch(err){return {ok:false,error:String(err)};}});
 ipcMain.handle('window:opacity',(e,value)=>{if(win)win.setOpacity(Math.min(1,Math.max(.65,Number(value)||1)));});
+ipcMain.handle('window:fullscreen',(e,flag)=>{if(!win||win.isDestroyed())return false;if(!!flag!==win.isFullScreen())win.setFullScreen(!!flag);return win.isFullScreen();});
 ipcMain.handle('window:always-on-top',(e,flag)=>{if(!win)return false;win.setAlwaysOnTop(!!flag);return win.isAlwaysOnTop();});
 ipcMain.handle('system:theme',()=>require('electron').nativeTheme.shouldUseDarkColors?'dark':'light');
 
@@ -410,6 +411,8 @@ function createWindow() {
       spellcheck: false
     }
   });
+  win.on('enter-full-screen',()=>send('window:fullscreen-changed',true));
+  win.on('leave-full-screen',()=>send('window:fullscreen-changed',false));
   win.on('minimize', () => { if (trayOn) hideToTray(); });
   win.on('closed', () => destroyTray());
   // The player window never talks to the network. Main-process requests (no webContentsId) to the
