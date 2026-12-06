@@ -6,9 +6,9 @@ const crypto=require('crypto');
 const {pathToFileURL}=require('url');
 const extensions=['mp4','m4v','mov','webm','ogv','ogg','mp3','flac','wav','aac','mkv','avi','wmv','flv','m4a','wma','mpeg','mpg','m2v','mts','m2ts','ts','vob','3gp','3g2','asf','divx','f4v','opus','aiff','aif','ape','ac3','dts','amr','alac','mka','mp2','oga','weba'];
 class OfflineEngine{
- constructor({binary,cache,onProgress=()=>{}}){this.binary=binary;this.cache=cache;this.onProgress=onProgress;this.job=null;this.serial=0;}
+ constructor({binary,cache,onProgress=()=>{}}){this.binary=binary;this.cache=cache;this.onProgress=onProgress;this.job=null;this.serial=0;this.side=new Map();this.sideSerial=0;}
  cancel(){this.serial++;if(this.job){this.job.kill();this.job=null;}}
- async prepare(input,force=false,audioIdx=0){
+ async prepare(input,force=false,audioIdx=0,opts=null){
   audioIdx=Math.max(0,Math.min(31,parseInt(audioIdx,10)||0));
   this.cancel();const serial=this.serial;
   const st=fs.statSync(input);if(!st.isFile())throw Error('NOT_A_FILE');
@@ -41,12 +41,22 @@ class OfflineEngine{
   const directOk=nativeContainer||path.extname(input).slice(1).toLowerCase()==='mkv';
   if(!force&&!audioIdx&&directOk&&nativeVideo&&nativeAudio&&!needsEncode){this.onProgress({state:'idle'});return {url:pathToFileURL(input).href,converted:false};}
   const reencode=!!video&&(video!=='h264'||needsEncode);
-  const info0={name:path.basename(input),total,mode:video?(reencode?'encode':'copy'):'audio'};
-  this.onProgress({state:'converting',seconds:0,speed:0,...info0});
+  // Why the file cannot play as it is (shown on the preparing screen): the first thing that forced the conversion.
+  const reason=(video&&!nativeVideo)?{kind:'video',codec:video}:(needsEncode?{kind:'video10',codec:video}:(!nativeAudio?{kind:'audio',codec:audio}:(audioIdx?{kind:'track',n:audioIdx+1}:(force?{kind:'forced'}:null))));
+  const info0={name:path.basename(input),total,mode:video?(reencode?'encode':'copy'):'audio',reason};
   // Audio-only results stay in a plain audio file so every browser decodes them.
   const ext=video?'.mp4':(audio==='mp3'?'.mp3':'.mp4');
   const output=path.join(this.cache,key+ext);
   if(fs.existsSync(output)){this.onProgress({state:'idle'});return {url:pathToFileURL(output).href,converted:true,cached:true};}
+  // Play-at-once mode: the picture is already native and every audio track is one Chromium cannot play
+  // (so the original file stays silent by itself). The original plays now; the renderer asks for the audio
+  // separately (sidecarStart). Only for mkv, and never when an audible native track could double the sound.
+  const allSilent=audioCodecs.length>0&&audioCodecs.every(c=>!['aac','mp3','flac','opus','vorbis','pcm_s16le','pcm_s24le','pcm_f32le','mp2'].includes(c));
+  if(opts&&opts.sidecar&&!force&&path.extname(input).slice(1).toLowerCase()==='mkv'&&video&&nativeVideo&&!needsEncode&&allSilent){
+   this.onProgress({state:'idle'});
+   return {url:pathToFileURL(input).href,converted:false,sidecar:{total,codec:audio,idx:audioIdx}};
+  }
+  this.onProgress({state:'converting',seconds:0,speed:0,...info0});
   const temp=path.join(this.cache,key+'.partial'+ext);
   try{
    // 0:V selects real video only; attached covers are excluded by the muxer too.
@@ -54,7 +64,8 @@ class OfflineEngine{
    if(video)args.push(...(!reencode?['-c:v','copy']:[...(oddSize?['-vf','scale=trunc(iw/2)*2:trunc(ih/2)*2']:[]),'-c:v','libx264','-preset','ultrafast','-crf','23','-pix_fmt','yuv420p']));
    // Keep MP3 audio as an MP3 file; everything else becomes AAC in MP4.
    const copyAudio=audio==='aac'||audio==='mp3';
-   args.push(...(copyAudio?['-c:a','copy']:['-c:a','aac','-b:a','192k']));
+   // Fast AAC coder: about twice as quick to encode as the default one, no audible loss at this bitrate for playback.
+   args.push(...(copyAudio?['-c:a','copy']:['-c:a','aac','-aac_coder','fast','-b:a','192k']));
    if(ext==='.mp4')args.push('-movflags','+faststart');
    args.push('-progress','pipe:1',temp);
    await this.run(args,serial,false,info0);
@@ -93,7 +104,53 @@ class OfflineEngine{
    child.once('error',done);child.once('close',done);
   });
  }
- clear(){this.cancel();try{fs.rmSync(this.cache,{recursive:true,force:true});fs.mkdirSync(this.cache,{recursive:true});return true}catch{return false}}
+ // Audio-only companion for play-at-once: ffmpeg writes a fragmented MP4 (AAC) that the renderer reads while it grows.
+ sidecarStart(input,audioIdx=0){
+  audioIdx=Math.max(0,Math.min(31,parseInt(audioIdx,10)||0));
+  const st=fs.statSync(input);if(!st.isFile())throw Error('NOT_A_FILE');
+  if(!extensions.includes(path.extname(input).slice(1).toLowerCase()))throw Error('UNSUPPORTED_EXTENSION');
+  this.sidecarStop();
+  const key=crypto.createHash('sha256').update(path.resolve(input)+'\0'+st.size+'\0'+st.mtimeMs+'\0side'+audioIdx).digest('hex');
+  fs.mkdirSync(this.cache,{recursive:true});
+  const final=path.join(this.cache,key+'.side.mp4'),temp=path.join(this.cache,key+'.side.partial.mp4');
+  const id='s'+(++this.sideSerial);
+  if(fs.existsSync(final)){const e={id,file:final,done:true,failed:false,child:null};this.side.set(id,e);return {id,cached:true,url:pathToFileURL(final).href};}
+  try{fs.unlinkSync(temp)}catch{}
+  const e={id,file:temp,final,done:false,failed:false,child:null};
+  const args=['-hide_banner','-nostdin','-y','-loglevel','error','-protocol_whitelist','file,pipe,data','-i',input,'-map','0:a:'+audioIdx+'?','-vn','-sn','-dn','-c:a','aac','-aac_coder','fast','-b:a','192k','-ac','2','-movflags','+frag_keyframe+empty_moov+default_base_moof','-frag_duration','1000000','-f','mp4',temp];
+  let child;try{child=spawn(this.binary,args,{windowsHide:true,stdio:['ignore','ignore','ignore']})}catch(err){throw Error('ENGINE_MISSING')}
+  e.child=child;this.side.set(id,e);
+  child.once('error',()=>{e.failed=true;e.done=true;e.child=null;});
+  child.once('close',code=>{e.child=null;if(e.stopped)return;if(code===0){try{fs.renameSync(temp,final);e.file=final}catch{}e.done=true}else{e.failed=true;e.done=true}});
+  return {id,cached:false};
+ }
+ sidecarRead(id,offset,len){
+  const e=this.side.get(id);if(!e)return null;
+  offset=Math.max(0,Math.floor(Number(offset))||0);len=Math.max(0,Math.min(4194304,Math.floor(Number(len))||0));
+  let size=0,data=Buffer.alloc(0);
+  try{const fd=fs.openSync(e.file,'r');try{size=fs.fstatSync(fd).size;if(len>0&&offset<size){data=Buffer.alloc(Math.min(len,size-offset));fs.readSync(fd,data,0,data.length,offset)}}finally{fs.closeSync(fd)}}catch{}
+  return {data,size,done:e.done,failed:e.failed};
+ }
+ sidecarStop(id){
+  for(const [k,e] of this.side){if(id&&k!==id)continue;e.stopped=true;if(e.child){try{e.child.kill()}catch{}e.child=null}if(!e.done&&e.file&&/\.partial\.mp4$/.test(e.file)){const f=e.file;setTimeout(()=>{try{fs.unlinkSync(f)}catch{}},300)}this.side.delete(k)}
+ }
+
+ // Convert a plain-text subtitle (ass, ssa, MicroDVD sub, smi) to srt. The text is already UTF-8 decoded by the caller.
+ convertSubtitleText(text,ext){
+  return new Promise(resolve=>{
+   if(!/^\.(ass|ssa|sub|smi)$/.test(ext)){resolve(null);return}
+   fs.mkdirSync(this.cache,{recursive:true});
+   const id=crypto.randomBytes(6).toString('hex');
+   const inp=path.join(this.cache,'subin-'+id+ext),out=path.join(this.cache,'subout-'+id+'.srt');
+   try{fs.writeFileSync(inp,text,'utf8')}catch{resolve(null);return}
+   let child;try{child=spawn(this.binary,['-hide_banner','-nostdin','-y','-loglevel','error','-sub_charenc','UTF-8','-protocol_whitelist','file','-f',({'.ass':'ass','.ssa':'ass','.sub':'microdvd','.smi':'sami'})[ext],'-i',inp,'-f','srt',out],{windowsHide:true,stdio:'ignore'})}catch(e){try{fs.unlinkSync(inp)}catch{}resolve(null);return}
+   const timer=setTimeout(()=>child.kill(),30000);
+   const done=()=>{clearTimeout(timer);let t=null;try{t=fs.readFileSync(out,'utf8')}catch{}try{fs.unlinkSync(inp)}catch{}try{fs.unlinkSync(out)}catch{}resolve(t&&/-->/.test(t)?t:null)};
+   child.once('error',done);child.once('close',done);
+  });
+ }
+
+ clear(){this.cancel();this.sidecarStop();try{fs.rmSync(this.cache,{recursive:true,force:true});fs.mkdirSync(this.cache,{recursive:true});return true}catch{return false}}
 }
 function parseProbe(text){
  const res={duration:0,fps:0,audio:[],subs:[],chapters:[]};
