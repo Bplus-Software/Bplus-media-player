@@ -6,7 +6,8 @@ const { pathToFileURL } = require('url');
 
 const {OfflineEngine,extensions}=require('./media-engine');
 const MEDIA_EXTS = extensions.map(ext=>'.'+ext);
-const SUB_EXTS = ['.srt', '.vtt'];
+const SUB_EXTS = ['.srt', '.vtt', '.ass', '.ssa', '.sub', '.smi'];
+const subs = require('./subs');
 const {parseMediaArguments} = require('./launch');
 let win = null;
 let rendererReady = false;
@@ -115,6 +116,10 @@ async function downloadUpdate(info){
   updState={phase:'downloading',received:0,total:info.asset.size||0,version:info.version||'',path:'',ctl:new AbortController()};
   const res=await require('./updater-dl').downloadResumable({fetchFn:nfetch,url:info.asset.url,dest,expectedSize:info.asset.size||0,headers:{'User-Agent':'Bplus-Player'},cancelSignal:updState.ctl.signal,onProgress:p=>{updState.received=p.received;updState.total=p.total||updState.total;send('update:progress',p)},onLog:log});
   log('done '+res.size+' bytes');
+  // Verify against SHA256SUMS.txt from the same release. A mismatch deletes the file and fails; an unreadable list does not block the update.
+  const vr=await require('./updater-verify').verifyInstaller({fetchFn:nfetch,assetUrl:info.asset.url,assetName:info.asset.name,file:dest,onLog:log});
+  log('checksum: '+vr.state+(vr.reason?' ('+vr.reason+')':''));
+  if(vr.state==='mismatch'){try{fs.unlinkSync(dest)}catch(e){}try{fs.unlinkSync(dest+'.part')}catch(e){}throw new Error('The downloaded installer does not match its published checksum. It was deleted. Try again later.')}
   updDownloading=false;
   updState={phase:'ready',received:res.size,total:res.size,version:info.version||'',path:dest,ctl:null};
   return{status:'done',path:dest};
@@ -129,6 +134,8 @@ ipcMain.handle('update:state',()=>({phase:updState.phase,received:updState.recei
 // Starts the installer and closes B+. If something is playing, asks first; 'later' keeps the downloaded installer ready.
 async function finishInstall(setupPath){
  const en=uiLang==='en';
+ // Only the installer this app downloaded into the temp folder may be started.
+ try{const sp=path.resolve(String(setupPath||''));if(path.dirname(sp).toLowerCase()!==path.resolve(app.getPath('temp')).toLowerCase()||!/^Bplus-.*-Setup\.exe$/i.test(path.basename(sp))||!fs.existsSync(sp))return 'error';setupPath=sp}catch(e){return 'error'}
  let playing=false;
  try{playing=!!(win&&!win.isDestroyed()&&await win.webContents.executeJavaScript("(()=>{const v=document.getElementById('player');return !!(v&&v.currentSrc&&!v.paused&&!v.ended)})()"))}catch(e){}
  if(playing){
@@ -156,10 +163,10 @@ ipcMain.handle('update:prompt',async(e,info)=>{
  await dialog.showMessageBox(win,{type:'error',title:'B+',noLink:true,message:en?'Download failed. Check your internet connection and try again.':'فشل التنزيل. تحقق من اتصال الإنترنت وحاول مجددًا.'});
  return false;
 });
-ipcMain.handle('system:shutdown',()=>{if(process.platform!=='win32')return false;require('child_process').execFile('shutdown',['/s','/t','0']);return true;});
+ipcMain.handle('system:shutdown',()=>new Promise(res=>{if(process.platform!=='win32'){res(false);return}try{require('child_process').execFile('shutdown',['/s','/t','0'],{windowsHide:true},err=>res(!err))}catch(e){res(false)}}));
 ipcMain.handle('app:version',()=>app.getVersion());
 ipcMain.handle('dialog:confirm',async(e,opts)=>{const r=await dialog.showMessageBox(win,{type:'warning',buttons:opts.buttons,defaultId:0,cancelId:1,title:opts.title,message:opts.message,detail:opts.detail});return r.response;});
-ipcMain.handle('media:trash',async(e,p)=>{try{await shell.trashItem(p);return {ok:true};}catch(err){return {ok:false,error:String(err)};}});
+ipcMain.handle('media:trash',async(e,p)=>{try{if(typeof p!=='string'||!path.isAbsolute(p)||!MEDIA_EXTS.includes(path.extname(p).toLowerCase()))return {ok:false,error:'not a media file'};await shell.trashItem(p);return {ok:true};}catch(err){return {ok:false,error:String(err)};}});
 ipcMain.handle('window:opacity',(e,value)=>{if(win)win.setOpacity(Math.min(1,Math.max(.65,Number(value)||1)));});
 ipcMain.handle('window:fullscreen',(e,flag)=>{if(!win||win.isDestroyed())return false;if(!!flag!==win.isFullScreen())win.setFullScreen(!!flag);return win.isFullScreen();});
 ipcMain.handle('window:always-on-top',(e,flag)=>{if(!win)return false;win.setAlwaysOnTop(!!flag);return win.isAlwaysOnTop();});
@@ -202,18 +209,34 @@ async function openFolder() {
   if (files.length) send('playlist:add', files);
 }
 
-async function openSubtitle(e, dir) {
+// Read a subtitle file: detect (or use the chosen) text encoding; ass/ssa/sub(MicroDVD)/smi are converted to srt with the bundled ffmpeg.
+async function loadSubFile(p, enc) {
+  const name = path.basename(p);
+  try {
+    const st = fs.statSync(p);
+    if (!st.isFile() || st.size > 20e6) return { name, path: p, content: '', error: 'format' };
+    const buf = fs.readFileSync(p);
+    const ext = path.extname(p).toLowerCase();
+    if (buf.subarray(0, 4096).includes(0) && !/^utf-16/.test(subs.detect(buf))) return { name, path: p, content: '', error: 'image' };
+    const { text, encoding } = subs.decodeSubtitle(buf, enc);
+    if (ext === '.srt' || ext === '.vtt') return { name, path: p, srcPath: p, content: text, encoding };
+    if (!engine) return { name, path: p, content: '', error: 'engine' };
+    const conv = await engine.convertSubtitleText(text, ext);
+    return conv ? { name, path: '', srcPath: p, content: conv, encoding, converted: true } : { name, path: p, content: '', error: 'format' };
+  } catch (err) { return { name, path: p, content: '', error: 'read' }; }
+}
+async function openSubtitle(e, dir, enc) {
   // start in the folder of the video that is playing (when it is a real local folder); otherwise the system default
   let defaultPath;
   try { if (typeof dir === 'string' && path.isAbsolute(dir) && fs.statSync(dir).isDirectory()) defaultPath = dir; } catch {}
   const r = await dialog.showOpenDialog(win, {
     ...(defaultPath ? { defaultPath } : {}),
     properties: ['openFile'],
-    filters: [{ name: uiLang==='en' ? 'Subtitle files' : 'ملفات الترجمة', extensions: ['srt', 'vtt'] }]
+    filters: [{ name: uiLang==='en' ? 'Subtitle files' : 'ملفات الترجمة', extensions: ['srt', 'vtt', 'ass', 'ssa', 'sub', 'smi'] }]
   });
   if (r.canceled || !r.filePaths.length) return;
   const p = r.filePaths[0];
-  send('subtitle:load', { name: path.basename(p), path: p, content: fs.readFileSync(p, 'utf8') });
+  send('subtitle:load', await loadSubFile(p, enc));
 }
 
 function getDecoderBinary(){return process.platform==='win32'?(app.isPackaged?path.join(process.resourcesPath,'ffmpeg','ffmpeg.exe'):path.join(__dirname,'..','vendor','ffmpeg','ffmpeg.exe')):(process.env.BPLUS_FFMPEG||'/usr/bin/ffmpeg');}
@@ -225,7 +248,10 @@ app.whenReady().then(()=>{
  // Converted files are session-only. Originals are never modified.
  engine.clear();
 });
-ipcMain.handle('media:prepare',(e,p,force,audioIdx)=>engine.prepare(p,force,audioIdx));
+ipcMain.handle('media:prepare',(e,p,force,audioIdx,opts)=>engine.prepare(p,force,audioIdx,opts&&opts.sidecar===true?{sidecar:true}:null));
+ipcMain.handle('media:sidecar-start',(e,p,idx)=>typeof p==='string'&&path.isAbsolute(p)?engine.sidecarStart(p,idx):null);
+ipcMain.handle('media:sidecar-read',(e,id,off,len)=>engine.sidecarRead(String(id),off,len));
+ipcMain.handle('media:sidecar-stop',(e,id)=>engine.sidecarStop(id?String(id):undefined));
 ipcMain.handle('media:probe',(e,p)=>typeof p==='string'&&path.isAbsolute(p)?engine.probe(p):null);
 ipcMain.handle('media:extract-sub',(e,p,n)=>typeof p==='string'&&path.isAbsolute(p)?engine.extractSubtitle(p,n):null);
 // Mini window: small, always on top, remembers the previous size and position.
@@ -301,10 +327,10 @@ ipcMain.handle('cover:extract', async (e, p) => {
  } catch { return null; }
 });
 ipcMain.handle('app:about', () => send('menu:action', 'about'));
-ipcMain.handle('subtitle:read', (e, p) => ({ name: path.basename(p), path: p, content: fs.readFileSync(p, 'utf8') }));
+ipcMain.handle('subtitle:read', (e, p, enc) => (typeof p === 'string' && path.isAbsolute(p) && SUB_EXTS.includes(path.extname(p).toLowerCase())) ? loadSubFile(p, String(enc || 'auto')) : null);
 ipcMain.handle('subtitle:save-shifted', (e, src, content) => {
   try {
-    if (!src || typeof content !== 'string' || content.length > 20e6) return null;
+    if (!src || typeof src !== 'string' || !path.isAbsolute(src) || !SUB_EXTS.includes(path.extname(src).toLowerCase()) || typeof content !== 'string' || content.length > 20e6) return null;
     const ext = path.extname(src);
     const out = path.join(path.dirname(src), path.basename(src, ext) + '.synced' + ext);
     if (path.resolve(out).toLowerCase() === path.resolve(src).toLowerCase()) return null;
@@ -312,14 +338,15 @@ ipcMain.handle('subtitle:save-shifted', (e, src, content) => {
     return path.basename(out);
   } catch (err) { return null; }
 });
-ipcMain.handle('subtitle:auto', (e, videoPath) => {
+ipcMain.handle('subtitle:auto', async (e, videoPath, enc) => {
   const dir = path.dirname(videoPath);
   const base = path.basename(videoPath, path.extname(videoPath)).toLowerCase();
   try {
     for (const f of fs.readdirSync(dir)) {
       const ext = path.extname(f).toLowerCase();
       if (SUB_EXTS.includes(ext) && path.basename(f, ext).toLowerCase() === base) {
-        return { name: f, path: path.join(dir, f), content: fs.readFileSync(path.join(dir, f), 'utf8') };
+        const r = await loadSubFile(path.join(dir, f), String(enc || 'auto'));
+        if (r && !r.error) return r;
       }
     }
   } catch (_) {}
@@ -327,7 +354,7 @@ ipcMain.handle('subtitle:auto', (e, videoPath) => {
 });
 
 // Look for subtitle files that belong to a video: same folder plus Subs/Subtitles subfolders. Best match first.
-ipcMain.handle('subtitle:find', (e, videoPath) => {
+ipcMain.handle('subtitle:find', async (e, videoPath, enc) => {
   try {
     const dir = path.dirname(videoPath);
     const norm = (s) => s.toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, ' ').trim();
@@ -340,12 +367,14 @@ ipcMain.handle('subtitle:find', (e, videoPath) => {
         const ext = path.extname(f).toLowerCase();
         if (!SUB_EXTS.includes(ext)) continue;
         const n = norm(path.basename(f, ext));
-        const score = n === base ? 3 : (n.startsWith(base) || base.startsWith(n) ? 2 : (n.includes(base) || base.includes(n) ? 1 : 0));
+        const score0 = n === base ? 3 : (n.startsWith(base) || base.startsWith(n) ? 2 : (n.includes(base) || base.includes(n) ? 1 : 0));
+        const score = score0 ? score0 + (ext === '.srt' || ext === '.vtt' ? 0.1 : 0) : 0;
         if (score && (!best || score > best.score)) best = { score, p: path.join(d, f), f };
       }
     }
     if (!best) return null;
-    return { name: best.f, path: best.p, content: fs.readFileSync(best.p, 'utf8') };
+    const r = await loadSubFile(best.p, String(enc || 'auto'));
+    return r || null;
   } catch { return null; }
 });
 // Web search in the default browser. Only a fixed https search URL is ever opened; the query is URL-encoded text.

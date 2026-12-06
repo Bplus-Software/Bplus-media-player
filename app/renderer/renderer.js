@@ -123,7 +123,7 @@ function addEntries(entries) {
 function removeAt(i) {
   if(i===current){savePosition();playbackSerial++;window.bplus.cancelPreparation();prep.hidden=true;}
   playlist.splice(i, 1);
-  if (i === current) { activeResumeKey=null;current = -1; player.removeAttribute('src'); player.load(); setPlayingUI(false); titleLabel.textContent = ''; tbTitle.textContent = ''; }
+  if (i === current) { activeResumeKey=null;current = -1; player.removeAttribute('src'); player.load(); setPlayingUI(false); showIdle(); }
   else if (i < current) current--;
   if (plSel === i) plSel = -1; else if (plSel > i) plSel--;
   renderPlaylist();
@@ -184,20 +184,26 @@ window.bplus.onPreparation(info=>{if(info.state==='idle'){prep.hidden=true;retur
  prep.querySelector('span').textContent=info.name||'';
  if(info.state==='converting'&&info.total>0){const p=Math.max(0,Math.min(100,info.seconds/info.total*100));bar.classList.remove('wait');fill.style.width=p.toFixed(1)+'%';
   let t=Math.round(p)+'%';if(info.speed>0.05){const left=(info.total-info.seconds)/info.speed;t+='  ·  '+L('المتبقي نحو ','About ')+'\u2066'+fmt(Math.max(1,Math.round(left)))+'\u2069'+L('',' left');}
-  inf.textContent=t;md.textContent=info.mode==='copy'?L('إعادة تغليف سريعة، الصورة لا تتغير','Fast repackaging, the picture is not changed'):info.mode==='encode'?L('إعادة ترميز الفيديو، قد تستغرق وقتًا أطول لهذا النوع من الملفات','Re-encoding the video, this can take longer for this kind of file'):'';}
+  inf.textContent=t;const why=prepReason(info.reason);md.textContent=(why?why+'\n':'')+(info.mode==='copy'?L('إعادة تغليف سريعة، الصورة لا تتغير','Fast repackaging, the picture is not changed'):info.mode==='encode'?L('إعادة ترميز الفيديو، قد تستغرق وقتًا أطول لهذا النوع من الملفات','Re-encoding the video, this can take longer for this kind of file'):'');}
  else{bar.classList.add('wait');fill.style.width='';inf.textContent='';md.textContent='';}
 });
+function prepReason(x){if(!x)return '';const en=window.bplusPrefs?.language==='en';const c=String(x.codec||'').toUpperCase();
+  if(x.kind==='audio')return en?'Why: the audio ('+c+') is not supported by the player, so it is converted to AAC.':'السبب: الصوت (\u2066'+c+'\u2069) غير مدعوم في المشغّل، لذلك يُحوَّل إلى \u2066AAC\u2069.';
+  if(x.kind==='video')return en?'Why: the video ('+c+') is not supported by the player, so it is converted.':'السبب: الفيديو (\u2066'+c+'\u2069) غير مدعوم في المشغّل، لذلك يُحوَّل.';
+  if(x.kind==='video10')return en?'Why: this video format (10-bit or 4:2:2) cannot be shown directly, so it is converted.':'السبب: صيغة الفيديو (\u206610\u2069 بت أو \u20664:2:2\u2069) لا تُعرض مباشرة، لذلك تُحوَّل.';
+  if(x.kind==='track')return en?'Why: audio track '+x.n+' was chosen, which needs a prepared copy.':'السبب: اخترت المسار الصوتي '+x.n+'، ويحتاج نسخة مجهّزة.';
+  return en?'Why: the file did not play directly, so it is converted.':'السبب: تعذّر تشغيل الملف مباشرة، لذلك يُحوَّل.';}
 function mediaFailure(code){const en=window.bplusPrefs?.language==='en';const messages={ENGINE_MISSING:en?'Offline decoder is missing. Reinstall B+.':'محرك التشغيل غير موجود. أعد تثبيت B+.',DISK_FULL:en?'Not enough free disk space for preparation.':'المساحة غير كافية لتجهيز الملف.',NO_READABLE_STREAM:en?'No readable media stream. The file may be damaged or protected.':'تعذر قراءة الوسائط. قد يكون الملف تالفًا أو محميًا.',CONVERSION_FAILED:en?'This file could not be prepared. The codec may be unsupported, damaged or protected.':'تعذر تجهيز الملف. قد يكون الترميز غير مدعوم أو الملف تالفًا أو محميًا.'};return messages[code]||(en?'Could not open this media file.':'تعذر فتح ملف الوسائط.');}
 async function playAt(i, forcePlay=false, noPlay=false) {
   if (i < 0 || i >= playlist.length) return;
   savePosition();const serial=++playbackSerial;
   if(window.BPLUS_X)BPLUS_X.onFileChange(playlist[i]);else if(typeof setOffArmed==='function'){cancelOff();setOffArmed(false);}
   current = i;const item = playlist[i];
-  player.pause();player.removeAttribute('src');player.load();audioViz.hidden=true;
+  if(window.BPLUS_SC)window.BPLUS_SC.stop();player.pause();player.removeAttribute('src');player.load();audioViz.hidden=true;
   activeResumeKey=null;
   const key=resumeKey(item.path);let resume=window.bplusPrefs?.resumeOn===false?0:(resumePositions[key]?.time||0);
   if(window.BPLUS_X&&BPLUS_X.pendingSeek!=null){resume=BPLUS_X.pendingSeek;BPLUS_X.pendingSeek=null}
-  titleLabel.textContent = item.name;tbTitle.textContent = item.name + '  |  B+ Media Player';
+  setTitles(item.name);
   dropHint.classList.add('hidden');renderPlaylist();if(window.BPLUS_RECENT)window.BPLUS_RECENT.add(item);try{localStorage.setItem('bplus-last',JSON.stringify({path:item.path,name:item.name}))}catch{}
   async function loadPrepared(result){
    if(serial!==playbackSerial)return;
@@ -207,18 +213,19 @@ async function playAt(i, forcePlay=false, noPlay=false) {
    },{once:true});
    await new Promise((resolve,reject)=>{let timer;const clean=()=>{clearTimeout(timer);player.removeEventListener('loadedmetadata',ready);player.removeEventListener('error',failed)};const ready=()=>{clean();resolve()};const failed=()=>{clean();reject(Error('DECODE_FAILED'))};player.addEventListener('loadedmetadata',ready);player.addEventListener('error',failed);timer=setTimeout(failed,20000);player.src=result.url;});
    if(serial!==playbackSerial)return;
+   if(result.sidecar&&window.BPLUS_SC)window.BPLUS_SC.start(item.path,result.sidecar.idx,result.sidecar.total);
    if(!noPlay&&(forcePlay||window.bplusPrefs?.autoplay!==false))await player.play();
   }
   try{
    let result;
    const aIdx=window.BPLUS_X?await BPLUS_X.audioFor(item):0;
    if(serial!==playbackSerial)return;
-   try{result=await window.bplus.prepareMedia(item.path,false,aIdx);}
+   try{result=await window.bplus.prepareMedia(item.path,false,aIdx,{sidecar:!!window.BPLUS_SC&&window.bplusPrefs?.instantAudio!==false});}
    catch(engineError){if(serial!==playbackSerial)return;if(!String(engineError).includes('ENGINE_MISSING'))throw engineError;result={url:item.url,converted:false,engineOffline:true};}
    if(serial!==playbackSerial)return;
    try{await loadPrepared(result)}catch(error){if(serial!==playbackSerial)return;if(result.converted)throw error;try{result=await window.bplus.prepareMedia(item.path,true,aIdx)}catch(engineError){if(result.engineOffline)throw error;throw engineError}await loadPrepared(result);}
    if(serial!==playbackSerial)return;
-   const sub=window.bplusPrefs?.autoSub===false?null:await window.bplus.autoSubtitle(item.path);
+   const sub=window.bplusPrefs?.autoSub===false?null:await window.bplus.autoSubtitle(item.path,window.bplusPrefs?.subEnc||'auto');
    if(serial!==playbackSerial)return;
    if(sub)setSubtitle(sub,true);else clearSubtitle();
    if(window.BPLUS_X)BPLUS_X.afterLoad(item,serial,!!sub);
@@ -254,6 +261,20 @@ function applyFsState(on) {
 }
 function fsSet(flag) { return window.bplus.setFullscreen(!!flag).then(applyFsState).catch(() => {}); }
 window.bplus.onFullscreen(applyFsState);
+/* 1.0.37+: bottom pill (titleLabel): shown or hidden. Window title in the top bar (tbTitle): video title + app name, or app name only. */
+let lastTitle = '';
+function setTitles(name) {
+  lastTitle = name || '';
+  const P = window.bplusPrefs || {};
+  const app = 'B+ Media Player';
+  const pillOff = P.titleMode === 'hidden';
+  titleLabel.textContent = pillOff ? '' : lastTitle;
+  titleLabel.classList.toggle('title-off', pillOff);
+  tbTitle.textContent = !lastTitle ? app : P.topTitle === 'app' ? app : lastTitle + '  |  ' + app;
+}
+/* Nothing loaded: back to the empty-state screen (logo, app name at the top, no audio visual). */
+function showIdle() { dropHint.classList.remove('hidden'); audioViz.hidden = true; setTitles(''); }
+window.refreshTitles = () => setTitles(lastTitle);
 function toggleFullscreen() { fsSet(!FS.on); }
 
 /* ---------- Clean fullscreen: hide all bars, peek on mouse move ---------- */
@@ -372,7 +393,7 @@ function srtToVtt(srt) {
   const tm = (h, m, s, ms) => pad(h, 2) + ':' + m + ':' + s + '.' + String(ms).padEnd(3, '0');
   return 'WEBVTT\n\n' + t
     .split(/\n[ \t]*\n+/) // blank lines may hold spaces
-    .map(block => block.replace(/^\s*\d+[ \t]*\n/, '').replace(/(\d{1,2}):(\d{2}):(\d{2})[,.](\d{1,3})/g, (a, h, m, s, ms) => tm(h, m, s, ms)).trim())
+    .map(block => block.replace(/^\s*\d+[ \t]*\n/, '').replace(/\{\\[^}]*\}/g, '').replace(/(\d{1,2}):(\d{2}):(\d{2})[,.](\d{1,3})/g, (a, h, m, s, ms) => tm(h, m, s, ms)).trim())
     .filter(block => block.includes('-->'))
     .join('\n\n') + '\n';
 }
@@ -397,7 +418,14 @@ window.BPLUS_SUBSAVE = async () => {
   const name = await window.bplus.saveShiftedSubtitle(curSub.path, shiftSubText(curSub.content, d));
   if (name) showOsd(L('تم حفظ الترجمة: ', 'Saved subtitles: ') + name);
 };
+function subError(sub) {
+  const k = sub && sub.error;
+  if (k === 'image') return L('هذه ترجمة صورية (VobSub) وغير مدعومة', 'This is an image-based subtitle (VobSub), not supported');
+  return L('تعذر قراءة ملف الترجمة (الترميز أو الصيغة)', 'Could not read the subtitle file (encoding or format)');
+}
 function setSubtitle(sub, silent) {
+  if (!sub) return;
+  if (sub.error) { showOsd(subError(sub)); return; }
   clearSubtitle();
   curSub = sub;
   let content = sub.content;
@@ -414,6 +442,8 @@ function setSubtitle(sub, silent) {
   player.appendChild(track);
   track.track.mode = 'showing';
   bSubVis.className = 'ctl on';
+  track.addEventListener('load', () => { if (curSub === sub && track.track.cues && track.track.cues.length === 0) showOsd(L('لا توجد أسطر ترجمة في الملف. جرّب ترميزاً آخر من الإعدادات > الترجمة', 'No subtitle lines found. Try another encoding in Settings > Subtitles')); });
+  track.addEventListener('error', () => { if (curSub === sub) showOsd(subError(sub)); });
   if (!silent) showOsd(L('الترجمة: ', 'Subtitles: ') + iso(sub.name));
 }
 
@@ -823,7 +853,7 @@ function startOffCountdown(){
   let n=30;offDlg.hidden=false;
   $('off-t').textContent=L('سيتم إيقاف الكمبيوتر خلال','Shutting down the computer in');
   $('off-cancel').textContent=L('إلغاء','Cancel');
-  const tick=()=>{$('off-n').textContent=n;if(n<=0){cancelOff();window.bplus.shutdown&&window.bplus.shutdown();return;}n--;};
+  const tick=()=>{$('off-n').textContent=n;if(n<=0){cancelOff();if(window.bplus.shutdown)window.bplus.shutdown().then(ok=>{if(ok===false)showOsd(L('تعذر إيقاف تشغيل الجهاز','Could not shut down the computer'))}).catch(()=>showOsd(L('تعذر إيقاف تشغيل الجهاز','Could not shut down the computer')));return;}n--;};
   tick();offTimer=setInterval(tick,1000);
 }
 offBtn.addEventListener('click',(ev)=>{if(window.BPLUS_X){ev.stopPropagation();BPLUS_X.openSleep();return}setOffArmed(!offArmed);showOsd(offArmed?L('سيتم إيقاف الكمبيوتر بعد هذا الفيديو','Shutdown after this video: on'):L('تم إلغاء إيقاف الكمبيوتر','Shutdown after this video: off'));});
@@ -966,7 +996,7 @@ function openSubDlg() {
   const i = Math.max(pth.lastIndexOf('/'), pth.lastIndexOf('\\'));
   let dir = i > 0 ? pth.slice(0, i) : undefined;
   if (dir && /^[A-Za-z]:$/.test(dir)) dir += '\\';
-  return window.bplus.openSubtitleDialog(dir);
+  return window.bplus.openSubtitleDialog(dir,window.bplusPrefs?.subEnc||'auto');
 }
 bSubVis.addEventListener('contextmenu', (e) => {
   e.preventDefault(); e.stopPropagation();
@@ -991,7 +1021,7 @@ bSubVis.onclick = async () => {
   if (player.textTracks.length) { toggleSubtitleVisible(); return; }
   const item = playlist[current];
   if (!item) { showOsd(L('شغّل ملفًا أولًا', 'Play a file first')); return; }
-  const found = await window.bplus.findSubtitle(item.path);
+  const found = await window.bplus.findSubtitle(item.path,window.bplusPrefs?.subEnc||'auto');
   if (found) { setSubtitle(found); return; }
   openSubDlg();
 };
@@ -1017,7 +1047,7 @@ $('tb-recent').onclick = (ev) => { ev.stopPropagation(); if (window.BPLUS_RECENT
   btn.addEventListener('click', () => { viaHover = false; });
 }
 $('pl-add').onclick = () => window.bplus.openFiles();
-$('pl-clear').onclick = () => { playbackSerial++;window.bplus.cancelPreparation();prep.hidden=true;audioViz.hidden=true;savePosition();activeResumeKey=null;playlist = []; current = -1; player.removeAttribute('src'); player.load(); setPlayingUI(false); titleLabel.textContent = ''; tbTitle.textContent = ''; renderPlaylist(); };
+$('pl-clear').onclick = () => { playbackSerial++;window.bplus.cancelPreparation();prep.hidden=true;audioViz.hidden=true;savePosition();activeResumeKey=null;playlist = []; current = -1; player.removeAttribute('src'); player.load(); setPlayingUI(false); showIdle(); renderPlaylist(); };
 
 player.addEventListener('click', togglePlay);
 player.addEventListener('dblclick',()=>{if(!player.getAttribute('src'))window.bplus.openFiles();else if(window.BPLUS_X)BPLUS_X.dbl();else toggleFullscreen()});
@@ -1238,8 +1268,8 @@ wrap.addEventListener('drop', async (e) => {
   for (const f of e.dataTransfer.files) {
     const p = window.bplus.pathForFile(f);
     if (!p) continue;
-    if (/\.(srt|vtt)$/i.test(p)) {
-      window.bplus.readSubtitle(p).then(s => setSubtitle(s));
+    if (/\.(srt|vtt|ass|ssa|sub|smi)$/i.test(p)) {
+      window.bplus.readSubtitle(p,window.bplusPrefs?.subEnc||'auto').then(s => setSubtitle(s));
     } else {
       entries.push(p);
     }
@@ -1586,7 +1616,6 @@ document.addEventListener('click', (e) => {
   $('tb-subs').onclick = () => $('b-subvis').click();
   $('tb-pl').onclick = () => togglePlaylist();
   $('tb-speed').onclick = () => $('b-speed').click();
-  $('tb-stop').onclick = () => $('b-stop').click();
   $('tb-ab').onclick = () => document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyA', key: 'a', bubbles: true }));
   $('tb-mini').onclick = () => { if (window.BPLUS_X) BPLUS_X.toggleMini(); };
   const pop = document.createElement('div'); pop.id = 'op-pop'; pop.hidden = true;
@@ -1610,3 +1639,22 @@ document.addEventListener('click', (e) => {
   rng.oninput = () => { val.textContent = rng.value + '%'; window.bplusPrefs.opacity = +rng.value; BPLUS_SETTINGS.save(); };
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) { e.stopPropagation(); close(); } }, true);
 })();
+
+setTitles('');
+
+// Play-at-once audio could not be prepared: fall back to a full converted copy and continue from the same second.
+window.addEventListener('load',()=>{if(window.BPLUS_SC)window.BPLUS_SC.onfail=sidecarFallback});
+async function sidecarFallback(){
+ const serial=playbackSerial,item=playlist[current];if(!item)return;
+ const t=player.currentTime,was=!player.paused;
+ showOsd(L('تعذر تجهيز الصوت فوراً، يجري تجهيز نسخة كاملة','Instant audio failed, preparing a full copy'));
+ try{
+  const aIdx=window.BPLUS_X?await BPLUS_X.audioFor(item):0;if(serial!==playbackSerial)return;
+  const r=await window.bplus.prepareMedia(item.path,true,aIdx);if(serial!==playbackSerial)return;
+  player.pause();
+  await new Promise((res,rej)=>{player.addEventListener('loadedmetadata',res,{once:true});player.addEventListener('error',()=>rej(Error('DECODE_FAILED')),{once:true});player.src=r.url});
+  if(serial!==playbackSerial)return;
+  if(t>0)player.currentTime=t;
+  if(was)await player.play();
+ }catch(error){if(serial!==playbackSerial||String(error).includes('CANCELED'))return;prep.hidden=false;prep.querySelector('strong').textContent=mediaFailure(String(error).split(':').pop().trim());prep.querySelector('span').textContent=item.name;}
+}

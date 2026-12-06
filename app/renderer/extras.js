@@ -13,8 +13,13 @@
   const folderOf = (p) => String(p || '').replace(/\\/g, '/').replace(/\/[^/]*$/, '').toLowerCase();
 
   /* ---------- Option labels for the new settings ---------- */
+  const ENCS = [['auto', 'Auto', 'تلقائي'], ['utf-8', 'UTF-8', 'UTF-8'], ['utf-16le', 'UTF-16', 'UTF-16'], ['windows-1256', 'Arabic (Windows-1256)', 'عربي \u2066Windows-1256\u2069'], ['windows-1252', 'Western (Windows-1252)', 'غربي \u2066Windows-1252\u2069'], ['windows-1251', 'Cyrillic (Windows-1251)', 'سيريلي \u2066Windows-1251\u2069'], ['windows-1254', 'Turkish (Windows-1254)', 'تركي \u2066Windows-1254\u2069'], ['windows-1255', 'Hebrew (Windows-1255)', 'عبري \u2066Windows-1255\u2069'], ['windows-1253', 'Greek (Windows-1253)', 'يوناني \u2066Windows-1253\u2069'], ['windows-1250', 'Central European (Windows-1250)', 'وسط أوروبا \u2066Windows-1250\u2069'], ['gbk', 'Chinese (GBK)', 'صيني \u2066GBK\u2069'], ['shift_jis', 'Japanese (Shift-JIS)', 'ياباني \u2066Shift-JIS\u2069'], ['euc-kr', 'Korean (EUC-KR)', 'كوري \u2066EUC-KR\u2069']];
+  window.BPLUS_ENCS = ENCS;
   const OPT = {
     eqPreset: { custom: ['مخصص', 'Custom'], flat: ['مسطح', 'Flat'], bass: ['تعزيز الجهير', 'Bass boost'], voice: ['وضوح الصوت البشري', 'Voice clarity'], movie: ['سينما', 'Movie'] },
+    subEnc: Object.fromEntries(ENCS.map((c) => [c[0], [c[2], c[1]]])),
+    titleMode: { video: ['إظهار', 'Show'], hidden: ['إخفاء (مع المستطيل)', 'Hide (with its rectangle)'] },
+    topTitle: { both: ['عنوان الفيديو واسم البرنامج', 'Video title and app name'], app: ['اسم البرنامج فقط', 'App name only'] },
     dblAction: { fullscreen: ['ملء الشاشة', 'Fullscreen'], clean: ['ملء الشاشة بدون قوائم', 'Clean fullscreen'], none: ['بلا إجراء', 'Do nothing'] }
   };
   X.optLabel = (key, v, lang) => (OPT[key] && OPT[key][v]) ? OPT[key][v][lang === 'en' ? 1 : 0] : null;

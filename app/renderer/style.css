@@ -397,7 +397,7 @@ html.fs-on body.fs-pure.fs-cursor #video-wrap, html.fs-on body.fs-pure.fs-peek #
 #pl-list li.x-drag{opacity:.45}
 #pl-empty.x-nomatch{display:block}
 /* Mini window */
-body.mini #titlebar .tb-side:first-child #tb-menu,body.mini #tb-recent,body.mini #tb-open,body.mini #tb-pin,body.mini #tb-purefs,body.mini #tb-opacity,body.mini #tb-subs,body.mini #tb-pl,body.mini #tb-speed,body.mini #tb-ab,body.mini #tb-stop,body.mini #tb-snap,body.mini #tb-mini,body.mini #playlist,body.mini #title-label,body.mini #vol-wrap,body.mini #b-subvis,body.mini #b-snap,body.mini #b-autohide,body.mini #b-off,body.mini #b-speed,body.mini #b-av,body.mini #b-set,body.mini #b-pl,body.mini #b-stop,body.mini .bar-sep{display:none!important}
+body.mini #titlebar .tb-side:first-child #tb-menu,body.mini #tb-recent,body.mini #tb-open,body.mini #tb-pin,body.mini #tb-purefs,body.mini #tb-opacity,body.mini #tb-subs,body.mini #tb-pl,body.mini #tb-speed,body.mini #tb-ab,body.mini #tb-snap,body.mini #tb-mini,body.mini #playlist,body.mini #title-label,body.mini #vol-wrap,body.mini #b-subvis,body.mini #b-snap,body.mini #b-autohide,body.mini #b-off,body.mini #b-speed,body.mini #b-av,body.mini #b-set,body.mini #b-pl,body.mini #b-stop,body.mini .bar-sep{display:none!important}
 body.mini #btn-row{padding:2px 8px 4px}
 body.mini #seek-wrap{margin:2px 10px 2px}
 .ctl:focus,.ctl:focus-visible,#b-off:focus,#b-off:focus-visible{outline:none;box-shadow:none}
@@ -474,3 +474,6 @@ body.bar-auto.bar-idle:not(.fs-pure), body.bar-auto.bar-idle:not(.fs-pure) #app 
 .tbtn.tb-off{display:none}
 #op-pop{position:fixed;z-index:210;width:230px;background:var(--panel);border:1px solid var(--panel-border);border-radius:6px;box-shadow:0 10px 40px #000a;padding:10px 14px;color:var(--panel-text)}#op-pop .op-head{display:flex;justify-content:space-between;font-size:13px;margin-bottom:8px}#op-pop input[type=range]{width:100%;accent-color:var(--accent);height:4px;cursor:pointer}#op-pop[hidden]{display:none}
 .tb-arrow{background:var(--ctl-bg,transparent);color:var(--text-dim);border:1px solid var(--border);border-radius:4px;width:26px;height:24px;padding:0;margin-inline-end:4px;font-size:10px;cursor:pointer}.tb-arrow:hover:not(:disabled){color:var(--text)}.tb-arrow:disabled{opacity:.3;cursor:default}
+
+#title-label.title-off{display:none}
+#media-preparation .prep-mode{unicode-bidi:plaintext;white-space:pre-line;line-height:1.6}
