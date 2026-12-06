@@ -183,7 +183,7 @@ public final class UpdateEngine {
                   availableVersion = "";
                   releaseNotes = "";
                   phase = "current";
-                  say(app, "لا يوجد تحديث Android أحدث في القناة المختارة.", manual);
+                  say(app, Lang.tr(app, "لا يوجد تحديث Android أحدث في القناة المختارة.", "No newer Android update in the selected channel."), manual);
                   return;
                 }
                 availableVersion = cand.version;
@@ -196,12 +196,12 @@ public final class UpdateEngine {
                   NetworkCapabilities n = cm.getNetworkCapabilities(cm.getActiveNetwork());
                   if (n == null || !n.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
                     phase = "wifi";
-                    say(app, "يوجد تحديث. التنزيل في انتظار Wi-Fi.", manual);
+                    say(app, Lang.tr(app, "يوجد تحديث. التنزيل في انتظار Wi-Fi.", "An update is available. The download is waiting for Wi-Fi."), manual);
                     return;
                   }
                 }
                 phase = "downloading";
-                say(app, "جارٍ تنزيل تحديث B+ " + cand.version, false);
+                say(app, Lang.tr(app, "جارٍ تنزيل تحديث B+ ", "Downloading B+ update ") + cand.version, false);
                 File file = new File(app.getFilesDir(), "update-" + cand.version + ".apk");
                 long have = file.exists() ? file.length() : 0;
                 if (have > cand.size) {
@@ -250,15 +250,15 @@ public final class UpdateEngine {
                     .putString("ready", file.getAbsolutePath())
                     .putString("sha256", sha)
                     .apply();
-                notifyReady(app, "تم تنزيل التحديث والتحقق منه. التثبيت متاح من إعدادات B+.");
+                notifyReady(app, Lang.tr(app, "تم تنزيل التحديث والتحقق منه. التثبيت متاح من إعدادات B+.", "The update was downloaded and verified. Install it from B+ settings."));
                 if (manual) {
                   new Handler(Looper.getMainLooper()).post(() -> installReady(c));
                 } else if (PlaybackService.current == null
                     || PlaybackService.current.track() == null) installReady(app);
-                else say(app, "التحديث جاهز. التثبيت بعد إيقاف التشغيل من الإعدادات.", manual);
+                else say(app, Lang.tr(app, "التحديث جاهز. التثبيت بعد إيقاف التشغيل من الإعدادات.", "Update ready. It installs after playback stops, from Settings."), manual);
               } catch (Exception e) {
                 phase = "error";
-                say(app, "تعذر التحديث: " + e.getMessage(), manual);
+                say(app, Lang.tr(app, "تعذر التحديث: ", "Update failed: ") + e.getMessage(), manual);
               } finally {
                 busy = false;
                 if (done != null) done.run();
@@ -309,7 +309,7 @@ public final class UpdateEngine {
               try {
                 PlaybackService svc = PlaybackService.current;
                 if (svc != null && svc.track() != null && svc.playing) {
-                  notifyReady(app, "أوقف التشغيل أولًا، ثم ثبّت التحديث من إعدادات B+.");
+                  notifyReady(app, Lang.tr(app, "أوقف التشغيل أولًا، ثم ثبّت التحديث من إعدادات B+.", "Stop playback first, then install the update from B+ settings."));
                   return;
                 }
                 var prefs = app.getSharedPreferences("updates", 0);
@@ -322,7 +322,7 @@ public final class UpdateEngine {
                 if (!app.getPackageManager().canRequestPackageInstalls()) {
                   phase = "permission";
                   changed();
-                  notifyReady(app, "اسمح لـ B+ بتثبيت التحديثات من إعدادات أندرويد.");
+                  notifyReady(app, Lang.tr(app, "اسمح لـ B+ بتثبيت التحديثات من إعدادات أندرويد.", "Allow B+ to install updates in Android settings."));
                   if (c instanceof Activity)
                     ((Activity) c)
                         .runOnUiThread(
@@ -375,7 +375,7 @@ public final class UpdateEngine {
                 phase = "error";
                 status = e.getMessage();
                 changed();
-                notifyReady(app, "تعذر التثبيت: " + e.getMessage());
+                notifyReady(app, Lang.tr(app, "تعذر التثبيت: ", "Install failed: ") + e.getMessage());
               } finally {
                 installing = false;
               }
@@ -386,7 +386,7 @@ public final class UpdateEngine {
   static void notifyReady(Context c, String text) {
     NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
     nm.createNotificationChannel(
-        new NotificationChannel("updates", "تحديثات B+", NotificationManager.IMPORTANCE_DEFAULT));
+        new NotificationChannel("updates", Lang.tr(c, "تحديثات B+", "B+ updates"), NotificationManager.IMPORTANCE_DEFAULT));
     Intent i = new Intent(c, MainActivity.class).putExtra("openUpdates", true);
     PendingIntent p =
         PendingIntent.getActivity(

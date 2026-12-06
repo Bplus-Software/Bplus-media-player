@@ -929,14 +929,14 @@ public class MainActivity extends Activity {
             tr("تكرار", "Repeat") + (s.repeat ? " ✓" : ""),
             () -> {
               s.repeat = !s.repeat;
-              toast(s.repeat ? "ON" : "OFF");
+              toast(s.repeat ? tr("التكرار مفعّل", "Repeat on") : tr("التكرار متوقف", "Repeat off"));
             }));
     tools.addView(
         button(
             tr("عشوائي", "Shuffle") + (s.shuffle ? " ✓" : ""),
             () -> {
               s.shuffle = !s.shuffle;
-              toast(s.shuffle ? "ON" : "OFF");
+              toast(s.shuffle ? tr("العشوائي مفعّل", "Shuffle on") : tr("العشوائي متوقف", "Shuffle off"));
             }));
     tools.addView(
         button(

@@ -29,14 +29,14 @@ public class InstallResultReceiver extends BroadcastReceiver {
       NotificationManager nm =
           (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
       nm.createNotificationChannel(
-          new NotificationChannel("updates", "تحديثات B+", NotificationManager.IMPORTANCE_DEFAULT));
+          new NotificationChannel("updates", Lang.tr(c, "تحديثات B+", "B+ updates"), NotificationManager.IMPORTANCE_DEFAULT));
       try {
         nm.notify(
             91,
             new Notification.Builder(c, "updates")
                 .setSmallIcon(android.R.drawable.stat_sys_download_done)
-                .setContentTitle("B+: تأكيد تثبيت التحديث")
-                .setContentText("اضغط لمراجعة تثبيت التحديث في أندرويد")
+                .setContentTitle(Lang.tr(c, "B+: تأكيد تثبيت التحديث", "B+: confirm update installation"))
+                .setContentText(Lang.tr(c, "اضغط لمراجعة تثبيت التحديث في أندرويد", "Tap to review the update installation in Android"))
                 .setContentIntent(p)
                 .setAutoCancel(true)
                 .build());
@@ -44,7 +44,7 @@ public class InstallResultReceiver extends BroadcastReceiver {
       }
     } else if (status != PackageInstaller.STATUS_SUCCESS) {
       UpdateEngine.phase = "error";
-      UpdateEngine.status = "لم يتم تثبيت التحديث. يمكنك المحاولة مرة أخرى.";
+      UpdateEngine.status = Lang.tr(c, "لم يتم تثبيت التحديث. يمكنك المحاولة مرة أخرى.", "The update was not installed. You can try again.");
       UpdateEngine.changed();
       UpdateEngine.notifyReady(c, UpdateEngine.status);
     } else {

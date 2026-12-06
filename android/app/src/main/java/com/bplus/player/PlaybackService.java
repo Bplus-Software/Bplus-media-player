@@ -88,7 +88,7 @@ public class PlaybackService extends Service {
           }
 
           public void onPlayerError(PlaybackException ex) {
-            error = "تعذر تشغيل هذا الملف أو المسار على الجهاز. " + ex.getErrorCodeName();
+            error = Lang.tr(PlaybackService.this, "تعذر تشغيل هذا الملف أو المسار على الجهاز. ", "This file or path cannot be played on this device. ") + ex.getErrorCodeName();
             if (changed != null) changed.run();
           }
         });
@@ -164,7 +164,7 @@ public class PlaybackService extends Service {
     ((NotificationManager) getSystemService(NOTIFICATION_SERVICE))
         .createNotificationChannel(
             new NotificationChannel(
-                "playback", "تشغيل الوسائط", NotificationManager.IMPORTANCE_LOW));
+                "playback", Lang.tr(this, "تشغيل الوسائط", "Media playback"), NotificationManager.IMPORTANCE_LOW));
     h.post(tick);
   }
 
@@ -368,22 +368,22 @@ public class PlaybackService extends Service {
                 .setShowActionsInCompactView(0, 1, 2))
         .addAction(
             new Notification.Action.Builder(
-                    android.R.drawable.ic_media_previous, "السابق", act("prev"))
+                    android.R.drawable.ic_media_previous, Lang.tr(this, "السابق", "Previous"), act("prev"))
                 .build())
         .addAction(
             new Notification.Action.Builder(
                     player.isPlaying()
                         ? android.R.drawable.ic_media_pause
                         : android.R.drawable.ic_media_play,
-                    player.isPlaying() ? "إيقاف مؤقت" : "تشغيل",
+                    player.isPlaying() ? Lang.tr(this, "إيقاف مؤقت", "Pause") : Lang.tr(this, "تشغيل", "Play"),
                     act("toggle"))
                 .build())
         .addAction(
-            new Notification.Action.Builder(android.R.drawable.ic_media_next, "التالي", act("next"))
+            new Notification.Action.Builder(android.R.drawable.ic_media_next, Lang.tr(this, "التالي", "Next"), act("next"))
                 .build())
         .addAction(
             new Notification.Action.Builder(
-                    android.R.drawable.ic_menu_close_clear_cancel, "إيقاف", act("stop"))
+                    android.R.drawable.ic_menu_close_clear_cancel, Lang.tr(this, "إيقاف", "Stop"), act("stop"))
                 .build())
         .build();
   }
