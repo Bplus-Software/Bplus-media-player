@@ -50,7 +50,10 @@ public class InstallResultReceiver extends BroadcastReceiver {
     } else {
       UpdateEngine.phase = "installed";
       UpdateEngine.changed();
-      c.getSharedPreferences("updates", 0)
+      android.content.SharedPreferences prefs = c.getSharedPreferences("updates", 0);
+      String ready = prefs.getString("ready", "");
+      if (!ready.isEmpty()) new java.io.File(ready).delete();
+      prefs
           .edit()
           .remove("ready")
           .remove("sha256")
