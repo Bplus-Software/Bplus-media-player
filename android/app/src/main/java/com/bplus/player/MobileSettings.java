@@ -558,12 +558,16 @@ final class MobileSettings {
 
   void audio() {
     LinearLayout c = card(t("مستوى الصوت والمعادل", "Volume and equalizer"));
-    slider(c, "تضخيم الصوت", "Volume boost", "boost", 0, 200, 100, v -> a.s.player.setBoost(v));
+    slider(c, "تضخيم الصوت", "Volume boost", "boost", 0, 200, 100, v -> {
+      if (a.s != null) a.s.player.setBoost(v);
+    });
     String[] keys = {"bass", "mid", "treble"},
         ar = {"الجهير", "الترددات المتوسطة", "الترددات العالية"},
         en = {"Bass", "Midrange", "Treble"};
     for (int i = 0; i < 3; i++)
-      slider(c, ar[i], en[i], keys[i], -12, 12, 0, v -> a.s.player.applyAudioSettings());
+      slider(c, ar[i], en[i], keys[i], -12, 12, 0, v -> {
+        if (a.s != null) a.s.player.applyAudioSettings();
+      });
     note(
         t(
             "التضخيم فوق 100% قد يسبب تشويشًا. اخفضه إذا حدث ذلك. المعادل بثلاثة نطاقات.",
@@ -630,7 +634,7 @@ final class MobileSettings {
                               "subfont",
                               new String[] {"Cairo", "sans-serif", "serif", "monospace"}[k])
                           .apply();
-                      a.s.player.styleSubtitles();
+                      if (a.s != null) a.s.player.styleSubtitles();
                     })
                 .show());
     slider(
@@ -641,7 +645,9 @@ final class MobileSettings {
         14,
         54,
         24,
-        v -> a.s.player.styleSubtitles());
+        v -> {
+          if (a.s != null) a.s.player.styleSubtitles();
+        });
     a.settingButton(
         c,
         t("لون الترجمة", "Subtitle color"),
@@ -654,7 +660,7 @@ final class MobileSettings {
                           .edit()
                           .putInt("subcolor", new int[] {0xffffff, 0xffff00, 0x66ff66}[k])
                           .apply();
-                      a.s.player.styleSubtitles();
+                      if (a.s != null) a.s.player.styleSubtitles();
                     })
                 .show());
     a.settingButton(c, t("تأخير الترجمة (ثانية)", "Subtitle delay (seconds)"), a::delay);

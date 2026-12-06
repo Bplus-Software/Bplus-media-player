@@ -63,7 +63,8 @@ public class PlaybackService extends Service {
             if (state == Player.STATE_ENDED) {
               save();
               if (getSharedPreferences("prefs", 0).getBoolean("autoNext", true)
-                  || getSharedPreferences("prefs", 0).getBoolean("repeat", false))
+                  || getSharedPreferences("prefs", 0).getBoolean("repeat", false)
+                  || repeat)
                 advanceAfterEnd();
               else pause();
             }
@@ -149,7 +150,7 @@ public class PlaybackService extends Service {
                       resumeFocus = false;
                       resume();
                     }
-                    player.setVolume(100);
+                    player.applyAudioSettings();
                   } else if (f == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK)
                     player.setVolume(25);
                 })
@@ -280,7 +281,9 @@ public class PlaybackService extends Service {
       player.open(
           track().uri,
           track().audio,
-          getSharedPreferences("resume", 0).getLong(track().uri.toString(), 0));
+          getSharedPreferences("prefs", 0).getBoolean("remember", true)
+              ? getSharedPreferences("resume", 0).getLong(track().uri.toString(), 0)
+              : 0);
     } else {
       player.play();
       lastActive = android.os.SystemClock.elapsedRealtime();

@@ -1029,7 +1029,7 @@ public class MainActivity extends Activity {
                     if (c != null)
                       while (c.moveToNext()) {
                         String mime = c.getString(2);
-                        if (mime.startsWith("video/") || mime.startsWith("audio/")) {
+                        if (mime != null && (mime.startsWith("video/") || mime.startsWith("audio/"))) {
                           Uri u = DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0));
                           boolean has = false;
                           for (Track t : a) if (t.uri.equals(u)) has = true;
@@ -1038,10 +1038,11 @@ public class MainActivity extends Activity {
                         }
                       }
                   }
-                  saveLibrary(a);
-                  runOnUiThread(this::showLibrary);
                 } catch (Exception e) {
                   runOnUiThread(() -> toast(tr("تعذر قراءة المجلد", "Could not read folder")));
+                } finally {
+                  saveLibrary(a);
+                  runOnUiThread(this::showLibrary);
                 }
               })
           .start();
@@ -1190,7 +1191,6 @@ public class MainActivity extends Activity {
         s.player.attachViews(surface, null, true, false);
         attached = true;
         s.player.setVideoTrackEnabled(true);
-        s.player.setVideoScale(PlayerEngine.ScaleType.SURFACE_BEST_FIT);
       } catch (Exception e) {
         toast(tr("تعذر عرض الفيديو", "Could not show video"));
       }
@@ -2276,6 +2276,8 @@ public class MainActivity extends Activity {
     LinearLayout l = col();
     pad(l, 20);
     AudioManager a = (AudioManager) getSystemService(AUDIO_SERVICE);
+    float currentBright = getWindow().getAttributes().screenBrightness;
+    if (currentBright < 0) currentBright = systemBrightness();
     slider(
         l,
         tr("الصوت", "Volume"),
@@ -2286,7 +2288,7 @@ public class MainActivity extends Activity {
         l,
         tr("الإضاءة", "Brightness"),
         100,
-        50,
+        Math.round(currentBright * 100),
         p -> {
           var x = getWindow().getAttributes();
           x.screenBrightness = Math.max(.02f, p / 100f);
