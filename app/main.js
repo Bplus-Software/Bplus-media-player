@@ -222,16 +222,28 @@ async function loadSubFile(p, enc) {
     if (st.isFile() && IMG_SUB_EXTS.includes(ext)) return { name, path: '', image: true, imgPath: p, srcPath: p };
     if (st.isFile() && ext === '.sub') { // a binary .sub is the picture data of a VobSub pair; the .idx next to it describes it
       const fd = fs.openSync(p, 'r'); const head = Buffer.alloc(4096); const got = fs.readSync(fd, head, 0, 4096, 0); fs.closeSync(fd);
-      if (head.subarray(0, got).includes(0) && !/^utf-16/.test(subs.detect(head.subarray(0, got)))) {
+      if (subs.sniff(head.subarray(0, got)) === 'vobsub') {
         const idx = path.join(path.dirname(p), path.basename(p, path.extname(p)) + '.idx');
         const found = fs.readdirSync(path.dirname(p)).find(f => f.toLowerCase() === path.basename(idx).toLowerCase());
         return found ? { name, path: '', image: true, imgPath: path.join(path.dirname(p), found), srcPath: p } : { name, path: p, content: '', error: 'idx' };
       }
     }
     if (!st.isFile() || st.size > 20e6) return { name, path: p, content: '', error: 'format' };
-    const buf = fs.readFileSync(p);
-    if (buf.subarray(0, 4096).includes(0) && !/^utf-16/.test(subs.detect(buf))) return { name, path: p, content: '', error: 'image' };
+    let buf = fs.readFileSync(p), ext2 = ext, inner = '';
+    let kind = subs.sniff(buf);
+    if (kind === 'archive') { // zip/gzip with a subtitle inside (often renamed to .srt by download sites): read it in memory
+      const x = subs.unpack(buf, TEXT_SUB_EXTS);
+      if (x.error) return { name, path: p, content: '', error: x.error };
+      buf = x.data; ext2 = x.ext; inner = x.name; kind = subs.sniff(buf);
+    }
+    if (kind !== 'text' && !(kind === 'binary' && /^utf-16/.test(String(enc)))) return { name, path: p, content: '', error: kind }; // vobsub / pgs / archive / video / binary: said by what it really is
     const { text, encoding } = subs.decodeSubtitle(buf, enc);
+    if (inner) { // unpacked from an archive: shown under the inner name, never written back next to the original
+      if (ext2 === '.srt' || ext2 === '.vtt') return { name: inner, path: '', content: text, encoding, unpacked: true };
+      if (!engine) return { name, path: p, content: '', error: 'engine' };
+      const c2 = await engine.convertSubtitleText(text, ext2);
+      return c2 ? { name: inner, path: '', content: c2, encoding, converted: true, unpacked: true } : { name, path: p, content: '', error: 'format' };
+    }
     if (ext === '.srt' || ext === '.vtt') return { name, path: p, srcPath: p, content: text, encoding };
     if (!engine) return { name, path: p, content: '', error: 'engine' };
     const conv = await engine.convertSubtitleText(text, ext);
@@ -361,12 +373,11 @@ ipcMain.handle('subtitle:auto', async (e, videoPath, enc) => {
   const dir = path.dirname(videoPath);
   const base = path.basename(videoPath, path.extname(videoPath)).toLowerCase();
   try {
-    for (const f of fs.readdirSync(dir)) {
-      const ext = path.extname(f).toLowerCase();
-      if (SUB_EXTS.includes(ext) && path.basename(f, ext).toLowerCase() === base) {
-        const r = await loadSubFile(path.join(dir, f), String(enc || 'auto'));
-        if (r && !r.error) return r;
-      }
+    const same = fs.readdirSync(dir).filter(f => SUB_EXTS.includes(path.extname(f).toLowerCase()) && path.basename(f, path.extname(f)).toLowerCase() === base)
+      .sort((x, y) => (IMG_SUB_EXTS.includes(path.extname(x).toLowerCase()) ? 1 : 0) - (IMG_SUB_EXTS.includes(path.extname(y).toLowerCase()) ? 1 : 0));
+    for (const f of same) {
+      const r = await loadSubFile(path.join(dir, f), String(enc || 'auto'));
+      if (r && !r.error) return r;
     }
   } catch (_) {}
   return null;
@@ -376,24 +387,33 @@ ipcMain.handle('subtitle:auto', async (e, videoPath, enc) => {
 ipcMain.handle('subtitle:find', async (e, videoPath, enc) => {
   try {
     const dir = path.dirname(videoPath);
-    const norm = (s) => s.toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, ' ').trim();
+    // letters and digits of any script; an empty name never matches anything
+    const norm = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
     const base = norm(path.basename(videoPath, path.extname(videoPath)));
-    const dirs = [dir, path.join(dir, 'Subs'), path.join(dir, 'Subtitles'), path.join(dir, 'subs')];
-    let best = null;
+    if (!base) return null;
+    const dirs = [...new Set([dir, path.join(dir, 'Subs'), path.join(dir, 'Subtitles'), path.join(dir, 'subs')])];
+    const cands = [];
     for (const d of dirs) {
       let files; try { files = fs.readdirSync(d); } catch { continue; }
       for (const f of files) {
         const ext = path.extname(f).toLowerCase();
         if (!SUB_EXTS.includes(ext)) continue;
         const n = norm(path.basename(f, ext));
+        if (!n) continue;
         const score0 = n === base ? 3 : (n.startsWith(base) || base.startsWith(n) ? 2 : (n.includes(base) || base.includes(n) ? 1 : 0));
-        const score = score0 ? score0 + (ext === '.srt' || ext === '.vtt' ? 0.1 : 0) : 0;
-        if (score && (!best || score > best.score)) best = { score, p: path.join(d, f), f };
+        if (!score0) continue;
+        // text subtitles first (they follow the font/size/colour settings); picture subtitles only win when nothing text matches as well
+        cands.push({ score: score0 + (IMG_SUB_EXTS.includes(ext) ? 0 : 1.5) + (ext === '.srt' || ext === '.vtt' ? 0.1 : 0), p: path.join(d, f) });
       }
     }
-    if (!best) return null;
-    const r = await loadSubFile(best.p, String(enc || 'auto'));
-    return r || null;
+    cands.sort((x, y) => y.score - x.score);
+    let firstErr = null;
+    for (const c of cands.slice(0, 6)) { // a candidate that cannot be read does not stop the next one from being tried
+      const r = await loadSubFile(c.p, String(enc || 'auto'));
+      if (r && !r.error) return r;
+      if (r && !firstErr) firstErr = r;
+    }
+    return firstErr;
   } catch { return null; }
 });
 // Web search in the default browser. Only a fixed https search URL is ever opened; the query is URL-encoded text.
