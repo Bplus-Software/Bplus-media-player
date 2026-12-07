@@ -421,8 +421,16 @@ window.BPLUS_SUBSAVE = async () => {
 };
 function subError(sub) {
   const k = sub && sub.error;
-  if (k === 'idx') return L('هذا ملف ترجمة صورية (VobSub) ويحتاج ملف idx بنفس الاسم في نفس المجلد', 'This is a VobSub picture file and needs the .idx file with the same name in the same folder');
-  if (k === 'image') return L('هذه ترجمة صورية (VobSub) وغير مدعومة', 'This is an image-based subtitle (VobSub), not supported');
+  if (k === 'idx') return L('هذا ملف ترجمة صورية (VobSub) ويحتاج ملف idx بنفس الاسم في نفس المجلد (ملف نصي صغير أوله VobSub index file)', 'This is a VobSub picture subtitle. It needs the .idx file with the same name in the same folder (a small text file starting with "VobSub index file")');
+  if (k === 'vobsub') return L('هذا الملف ترجمة صورية (VobSub) باسم غير صحيح. غيّر امتداده إلى sub وضع بجانبه ملف idx بنفس الاسم', 'This file is a VobSub picture subtitle with the wrong extension. Rename it to .sub and keep the .idx file with the same name next to it');
+  if (k === 'pgs') return L('هذا الملف ترجمة صورية (PGS) باسم غير صحيح. غيّر امتداده إلى sup', 'This file is a PGS picture subtitle with the wrong extension. Rename it to .sup');
+  if (k === 'zipenc') return L('الملف المضغوط محمي بكلمة سر، فكّ ضغطه يدويًا', 'The zip file is password protected. Extract it manually');
+  if (k === 'zipnone') return L('لا توجد ترجمة نصية داخل الملف المضغوط', 'No text subtitle was found inside the zip file');
+  if (k === 'zipimg') return L('داخل الملف المضغوط ترجمة صورية (idx/sub/sup). فكّ الضغط وضع الملفات بجانب الفيديو', 'The zip holds picture subtitles (idx/sub/sup). Extract it and put the files next to the video');
+  if (k === 'zipmethod' || k === 'zip') return L('تعذر فتح الملف المضغوط (تالف أو طريقة ضغط غير مدعومة). فكّ ضغطه يدويًا', 'Could not open the zip file (damaged or unsupported compression). Extract it manually');
+  if (k === 'archive') return L('هذا الملف مضغوط (zip أو rar أو 7z أو gz) وليس ترجمة. فكّ الضغط أولًا', 'This file is a compressed archive (zip, rar, 7z or gz), not a subtitle. Extract it first');
+  if (k === 'video') return L('هذا الملف فيديو وليس ترجمة. الترجمة المدمجة تظهر من قائمة مسار الترجمة', 'This file is a video, not a subtitle. Embedded subtitles are in the Subtitle track menu');
+  if (k === 'binary') return L('هذا الملف ليس ترجمة نصية (بيانات ثنائية غير معروفة، ربما تالف أو مشفّر)', 'This file is not a text subtitle (unknown binary data, possibly damaged or encrypted)');
   return L('تعذر قراءة ملف الترجمة (الترميز أو الصيغة)', 'Could not read the subtitle file (encoding or format)');
 }
 function setSubtitle(sub, silent) {
