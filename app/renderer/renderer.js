@@ -403,6 +403,7 @@ function clearSubtitle() {
   if (old) old.remove();
   if (subTrackUrl) { URL.revokeObjectURL(subTrackUrl); subTrackUrl = null; }
   bSubVis.className = 'ctl off';
+  if (window.BPLUS_IMGSUB) window.BPLUS_IMGSUB.clear();
 }
 
 let curSub = null;
@@ -420,6 +421,7 @@ window.BPLUS_SUBSAVE = async () => {
 };
 function subError(sub) {
   const k = sub && sub.error;
+  if (k === 'idx') return L('هذا ملف ترجمة صورية (VobSub) ويحتاج ملف idx بنفس الاسم في نفس المجلد', 'This is a VobSub picture file and needs the .idx file with the same name in the same folder');
   if (k === 'image') return L('هذه ترجمة صورية (VobSub) وغير مدعومة', 'This is an image-based subtitle (VobSub), not supported');
   return L('تعذر قراءة ملف الترجمة (الترميز أو الصيغة)', 'Could not read the subtitle file (encoding or format)');
 }
@@ -428,6 +430,12 @@ function setSubtitle(sub, silent) {
   if (sub.error) { showOsd(subError(sub)); return; }
   clearSubtitle();
   curSub = sub;
+  if (sub.image) {
+    bSubVis.className = 'ctl on';
+    if (window.BPLUS_IMGSUB) window.BPLUS_IMGSUB.show({ path: sub.imgPath, external: true }, silent);
+    if (!silent) showOsd(L('الترجمة: ', 'Subtitles: ') + iso(sub.name));
+    return;
+  }
   let content = sub.content;
   if (sub.name.toLowerCase().endsWith('.srt') || !/^\s*WEBVTT/.test(content)) {
     content = srtToVtt(content);
@@ -448,6 +456,8 @@ function setSubtitle(sub, silent) {
 }
 
 function toggleSubtitleVisible() {
+  const IS = window.BPLUS_IMGSUB;
+  if (IS && IS.active) { const v = !IS.isVisible(); IS.setVisible(v); bSubVis.className = v ? 'ctl on' : 'ctl off'; showOsd(v ? L('إظهار الترجمة', 'Subtitles shown') : L('إخفاء الترجمة', 'Subtitles hidden')); return; }
   const tracks = player.textTracks;
   if (!tracks.length) return;
   const t = tracks[0];
@@ -1018,7 +1028,7 @@ async function searchSubtitle() {
   showOsd(L('فُتح البحث عن ترجمة في المتصفح', 'Opened a subtitle search in the browser'));
 }
 bSubVis.onclick = async () => {
-  if (player.textTracks.length) { toggleSubtitleVisible(); return; }
+  if (player.textTracks.length || (window.BPLUS_IMGSUB && window.BPLUS_IMGSUB.active)) { toggleSubtitleVisible(); return; }
   const item = playlist[current];
   if (!item) { showOsd(L('شغّل ملفًا أولًا', 'Play a file first')); return; }
   const found = await window.bplus.findSubtitle(item.path,window.bplusPrefs?.subEnc||'auto');
@@ -1268,7 +1278,7 @@ wrap.addEventListener('drop', async (e) => {
   for (const f of e.dataTransfer.files) {
     const p = window.bplus.pathForFile(f);
     if (!p) continue;
-    if (/\.(srt|vtt|ass|ssa|sub|smi)$/i.test(p)) {
+    if (/\.(srt|vtt|ass|ssa|sub|smi|sami|lrc|sbv|ttml|dfxp|itt|jss|rt|mpl|mpsub|pjs|aqt|stl|vpl|idx|sup)$/i.test(p)) {
       window.bplus.readSubtitle(p,window.bplusPrefs?.subEnc||'auto').then(s => setSubtitle(s));
     } else {
       entries.push(p);

@@ -136,14 +136,22 @@ class OfflineEngine{
  }
 
  // Convert a plain-text subtitle (ass, ssa, MicroDVD sub, smi) to srt. The text is already UTF-8 decoded by the caller.
- convertSubtitleText(text,ext){
+ // Text subtitle formats the player cannot read directly are converted to SubRip. ffmpeg reads most of them; sbv and ttml/dfxp are converted in code.
+ async convertSubtitleText(text,ext){
+  ext=String(ext||'').toLowerCase();
+  if(ext==='.sbv')return sbvToSrt(text);
+  if(/^\.(ttml|dfxp|xml|itt)$/.test(ext))return ttmlToSrt(text);
+  const fm=SUB_FORMATS[ext];if(!fm)return null;
+  for(const f of fm){const r=await this.convertWith(text,ext,f);if(r)return /^\.(lrc|vpl|rt|txt)$/.test(ext)?tidySrt(r):r}
+  return null;
+ }
+ convertWith(text,ext,fmt){
   return new Promise(resolve=>{
-   if(!/^\.(ass|ssa|sub|smi)$/.test(ext)){resolve(null);return}
    fs.mkdirSync(this.cache,{recursive:true});
    const id=crypto.randomBytes(6).toString('hex');
    const inp=path.join(this.cache,'subin-'+id+ext),out=path.join(this.cache,'subout-'+id+'.srt');
    try{fs.writeFileSync(inp,text,'utf8')}catch{resolve(null);return}
-   let child;try{child=spawn(this.binary,['-hide_banner','-nostdin','-y','-loglevel','error','-sub_charenc','UTF-8','-protocol_whitelist','file','-f',({'.ass':'ass','.ssa':'ass','.sub':'microdvd','.smi':'sami'})[ext],'-i',inp,'-f','srt',out],{windowsHide:true,stdio:'ignore'})}catch(e){try{fs.unlinkSync(inp)}catch{}resolve(null);return}
+   let child;try{child=spawn(this.binary,['-hide_banner','-nostdin','-y','-loglevel','error','-sub_charenc','UTF-8','-protocol_whitelist','file','-f',fmt,'-i',inp,'-f','srt',out],{windowsHide:true,stdio:'ignore'})}catch(e){try{fs.unlinkSync(inp)}catch{}resolve(null);return}
    const timer=setTimeout(()=>child.kill(),30000);
    const done=()=>{clearTimeout(timer);let t=null;try{t=fs.readFileSync(out,'utf8')}catch{}try{fs.unlinkSync(inp)}catch{}try{fs.unlinkSync(out)}catch{}resolve(t&&/-->/.test(t)?t:null)};
    child.once('error',done);child.once('close',done);
@@ -151,6 +159,58 @@ class OfflineEngine{
  }
 
  clear(){this.cancel();this.sidecarStop();try{fs.rmSync(this.cache,{recursive:true,force:true});fs.mkdirSync(this.cache,{recursive:true});return true}catch{return false}}
+}
+
+// extension -> ffmpeg demuxers to try, in order (a .sub file can be one of several text formats)
+const SUB_FORMATS={'.ass':['ass'],'.ssa':['ass'],'.smi':['sami'],'.sami':['sami'],'.sub':['microdvd','subviewer','subviewer1','vplayer','mpl2','mpsub','aqtitle','pjs','jacosub','stl'],
+ '.lrc':['lrc'],'.jss':['jacosub'],'.js':['jacosub'],'.rt':['realtext'],'.mpl':['mpl2'],'.mpsub':['mpsub'],'.pjs':['pjs'],'.aqt':['aqtitle'],'.stl':['stl'],'.vpl':['vplayer'],'.txt':['vplayer','mpl2','subviewer','microdvd']};
+// Formats that only carry start times (lyrics, VPlayer, RealText): drop empty lines, end each line when the next starts, cap a runaway last line
+function tidySrt(srt){
+ const cues=[];
+ for(const blk of String(srt).replace(/\r/g,'').split(/\n{2,}/)){
+  const m=/^\s*\d*\s*\n?(\d+):(\d+):(\d+)[,.](\d+)\s*-->\s*(\d+):(\d+):(\d+)[,.](\d+)\s*\n([\s\S]*)$/.exec(blk);
+  if(!m||!m[9].trim())continue;
+  cues.push({s:(+m[1])*3600+(+m[2])*60+(+m[3])+(+m[4])/1000,e:(+m[5])*3600+(+m[6])*60+(+m[7])+(+m[8])/1000,t:m[9].trim()});
+ }
+ cues.forEach((c,i)=>{const nx=cues[i+1];if(c.e-c.s>60)c.e=c.s+5;if(nx&&c.e>nx.s)c.e=nx.s;if(!(c.e>c.s))c.e=c.s+2});
+ return cues.length?cues.map((c,i)=>(i+1)+'\n'+srtTime(c.s)+' --> '+srtTime(c.e)+'\n'+c.t+'\n').join('\n'):null;
+}
+function pad(n,l){return String(n).padStart(l,'0')}
+function srtTime(sec){sec=Math.max(0,sec);const ms=Math.round(sec*1000);return pad(Math.floor(ms/3600000),2)+':'+pad(Math.floor(ms/60000)%60,2)+':'+pad(Math.floor(ms/1000)%60,2)+','+pad(ms%1000,3)}
+// YouTube SBV: "0:00:01.000,0:00:03.000" then the text
+function sbvToSrt(text){
+ const out=[];let n=0;
+ for(const blk of String(text).replace(/^\uFEFF/,'').replace(/\r/g,'').split(/\n{2,}/)){
+  const m=/^\s*(\d+):(\d+):(\d+)[.,](\d+)\s*,\s*(\d+):(\d+):(\d+)[.,](\d+)\s*\n([\s\S]*)$/.exec(blk);
+  if(!m)continue;
+  const t=(h,mi,s,f)=>(+h)*3600+(+mi)*60+(+s)+parseFloat('0.'+f);
+  out.push((++n)+'\n'+srtTime(t(m[1],m[2],m[3],m[4]))+' --> '+srtTime(t(m[5],m[6],m[7],m[8]))+'\n'+m[9].trim()+'\n');
+ }
+ return out.length?out.join('\n'):null;
+}
+function xmlText(s){
+ return s.replace(/<br\s*\/?>/gi,'\n').replace(/<[^>]+>/g,'').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&#(\d+);/g,(x,d)=>String.fromCodePoint(+d)).replace(/&#x([0-9a-f]+);/gi,(x,d)=>String.fromCodePoint(parseInt(d,16))).replace(/&amp;/g,'&').replace(/[ \t]*\n[ \t]*/g,'\n').trim();
+}
+// TTML / DFXP / iTT: clock times "00:00:01.500", offset times "1.5s" / "1500ms" / ticks are handled; "f" frames use frameRate or 30
+function ttmlToSrt(text){
+ const tt=String(text);
+ const tick=(/ttp:tickRate="(\d+)"/.exec(tt)||[])[1];
+ const fr=parseFloat((/ttp:frameRate="([\d.]+)"/.exec(tt)||[])[1])||30;
+ const par=(v)=>{
+  if(v==null)return null;v=v.trim();let m;
+  if((m=/^(\d+):(\d+):(\d+)(?:[.,](\d+))?(?::(\d+))?$/.exec(v)))return (+m[1])*3600+(+m[2])*60+(+m[3])+(m[4]?parseFloat('0.'+m[4]):0)+(m[5]?(+m[5])/fr:0);
+  if((m=/^([\d.]+)(h|ms|s|m|f|t)$/.exec(v))){const x=parseFloat(m[1]);return ({h:x*3600,m:x*60,s:x,ms:x/1000,f:x/fr,t:x/(tick?+tick:10000000)})[m[2]]}
+  return null;
+ };
+ const out=[];let n=0,m;const re=/<p\b([^>]*?)(?:\/>|>([\s\S]*?)<\/p>)/gi;
+ while((m=re.exec(tt))){
+  const at=(k)=>{const r=new RegExp('\\b'+k+'="([^"]*)"').exec(m[1]);return r?r[1]:null};
+  const b=par(at('begin'));let e=par(at('end'));const d=par(at('dur'));
+  if(b==null)continue;if(e==null&&d!=null)e=b+d;if(e==null)continue;
+  const body=xmlText(m[2]||'');if(!body)continue;
+  out.push((++n)+'\n'+srtTime(b)+' --> '+srtTime(e)+'\n'+body+'\n');
+ }
+ return out.length?out.join('\n'):null;
 }
 function parseProbe(text){
  const res={duration:0,fps:0,audio:[],subs:[],chapters:[]};
@@ -170,4 +230,4 @@ function parseProbe(text){
  }
  return res;
 }
-module.exports={OfflineEngine,extensions,parseProbe};
+module.exports={OfflineEngine,extensions,parseProbe,sbvToSrt,ttmlToSrt};

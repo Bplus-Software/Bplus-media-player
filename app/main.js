@@ -6,7 +6,11 @@ const { pathToFileURL } = require('url');
 
 const {OfflineEngine,extensions}=require('./media-engine');
 const MEDIA_EXTS = extensions.map(ext=>'.'+ext);
-const SUB_EXTS = ['.srt', '.vtt', '.ass', '.ssa', '.sub', '.smi'];
+const TEXT_SUB_EXTS = ['.srt', '.vtt', '.ass', '.ssa', '.sub', '.smi', '.sami', '.lrc', '.sbv', '.ttml', '.dfxp', '.itt', '.jss', '.rt', '.mpl', '.mpsub', '.pjs', '.aqt', '.stl', '.vpl'];
+const IMG_SUB_EXTS = ['.idx', '.sup'];
+const SUB_EXTS = TEXT_SUB_EXTS.concat(IMG_SUB_EXTS);
+const SUB_DIALOG_EXTS = SUB_EXTS.map(x => x.slice(1));
+const { ImageSubs } = require('./imgsub');
 const subs = require('./subs');
 const {parseMediaArguments} = require('./launch');
 let win = null;
@@ -214,9 +218,18 @@ async function loadSubFile(p, enc) {
   const name = path.basename(p);
   try {
     const st = fs.statSync(p);
+    const ext = path.extname(p).toLowerCase();
+    if (st.isFile() && IMG_SUB_EXTS.includes(ext)) return { name, path: '', image: true, imgPath: p, srcPath: p };
+    if (st.isFile() && ext === '.sub') { // a binary .sub is the picture data of a VobSub pair; the .idx next to it describes it
+      const fd = fs.openSync(p, 'r'); const head = Buffer.alloc(4096); const got = fs.readSync(fd, head, 0, 4096, 0); fs.closeSync(fd);
+      if (head.subarray(0, got).includes(0) && !/^utf-16/.test(subs.detect(head.subarray(0, got)))) {
+        const idx = path.join(path.dirname(p), path.basename(p, path.extname(p)) + '.idx');
+        const found = fs.readdirSync(path.dirname(p)).find(f => f.toLowerCase() === path.basename(idx).toLowerCase());
+        return found ? { name, path: '', image: true, imgPath: path.join(path.dirname(p), found), srcPath: p } : { name, path: p, content: '', error: 'idx' };
+      }
+    }
     if (!st.isFile() || st.size > 20e6) return { name, path: p, content: '', error: 'format' };
     const buf = fs.readFileSync(p);
-    const ext = path.extname(p).toLowerCase();
     if (buf.subarray(0, 4096).includes(0) && !/^utf-16/.test(subs.detect(buf))) return { name, path: p, content: '', error: 'image' };
     const { text, encoding } = subs.decodeSubtitle(buf, enc);
     if (ext === '.srt' || ext === '.vtt') return { name, path: p, srcPath: p, content: text, encoding };
@@ -232,7 +245,7 @@ async function openSubtitle(e, dir, enc) {
   const r = await dialog.showOpenDialog(win, {
     ...(defaultPath ? { defaultPath } : {}),
     properties: ['openFile'],
-    filters: [{ name: uiLang==='en' ? 'Subtitle files' : 'ملفات الترجمة', extensions: ['srt', 'vtt', 'ass', 'ssa', 'sub', 'smi'] }]
+    filters: [{ name: uiLang==='en' ? 'Subtitle files' : 'ملفات الترجمة', extensions: SUB_DIALOG_EXTS }]
   });
   if (r.canceled || !r.filePaths.length) return;
   const p = r.filePaths[0];
@@ -240,14 +253,16 @@ async function openSubtitle(e, dir, enc) {
 }
 
 function getDecoderBinary(){return process.platform==='win32'?(app.isPackaged?path.join(process.resourcesPath,'ffmpeg','ffmpeg.exe'):path.join(__dirname,'..','vendor','ffmpeg','ffmpeg.exe')):(process.env.BPLUS_FFMPEG||'/usr/bin/ffmpeg');}
-let engine;
+let engine, imgsubs;
 app.whenReady().then(()=>{
  const binary=getDecoderBinary();
  const cache=path.join(app.getPath('temp'),'Bplus-offline-'+require('os').userInfo().username.replace(/[^a-z0-9]/gi,'_'));
  engine=new OfflineEngine({binary,cache,onProgress:info=>send('media:preparation',info)});
  // Converted files are session-only. Originals are never modified.
  engine.clear();
+ imgsubs=new ImageSubs({binary,cache});
 });
+app.on('before-quit',()=>{try{imgsubs&&imgsubs.stopAll()}catch{}});
 ipcMain.handle('media:prepare',(e,p,force,audioIdx,opts)=>engine.prepare(p,force,audioIdx,opts&&opts.sidecar===true?{sidecar:true}:null));
 ipcMain.handle('media:sidecar-start',(e,p,idx)=>typeof p==='string'&&path.isAbsolute(p)?engine.sidecarStart(p,idx):null);
 ipcMain.handle('media:sidecar-read',(e,id,off,len)=>engine.sidecarRead(String(id),off,len));
@@ -270,6 +285,10 @@ ipcMain.handle('window:mini',(e,flag)=>{
  }
  return !!miniPrev;
 });
+const imgOk=(p,ext)=>typeof p==='string'&&path.isAbsolute(p)&&(ext?IMG_SUB_EXTS.includes(path.extname(p).toLowerCase()):MEDIA_EXTS.includes(path.extname(p).toLowerCase()));
+ipcMain.handle('media:imgsub-start',(e,p,n,external)=>{try{return imgsubs&&imgOk(p,external===true)?imgsubs.start(p,n,external===true):null}catch(err){return {error:String(err&&err.message||err)}}});
+ipcMain.handle('media:imgsub-get',(e,id,from)=>{try{return imgsubs&&typeof id==='string'?imgsubs.get(id,from):null}catch{return null}});
+ipcMain.handle('media:imgsub-stop',(e,id)=>{try{if(imgsubs&&typeof id==='string')imgsubs.stop(id)}catch{}return true});
 ipcMain.handle('media:cancel',()=>engine.cancel());
 ipcMain.handle('media:clear-cache',()=>engine.clear());
 ipcMain.handle('media:open', openMedia);

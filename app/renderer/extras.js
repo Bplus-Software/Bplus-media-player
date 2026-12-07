@@ -88,6 +88,17 @@
     const item = playlist[current]; if (!item) return;
     const info = await getInfo(item);
     const t = info && info.subs && info.subs[n]; if (!t) return;
+    if (!t.text) { // picture-based track: decode to images and draw them over the video
+      clearSubtitle();
+      const ok = await window.BPLUS_IMGSUB.show({ path: item.path, n: t.n, external: false }, silent);
+      if (!ok) return;
+      curSub = { name: trackLabel(t).replace(/[\u2066\u2069]/g, ''), path: '', content: '', image: true };
+      bSubVis.className = 'ctl on';
+      cur.sub = n; cur.subOff = false;
+      if (t.lang) rememberTrack('s', t.lang);
+      if (!silent) showOsd(L('الترجمة: ', 'Subtitles: ') + curSub.name);
+      return;
+    }
     const text = await window.bplus.extractSubtitle(item.path, n);
     if (!text) { if (!silent) showOsd(L('تعذر قراءة هذه الترجمة', 'Could not read this subtitle track')); return; }
     setSubtitle({ name: trackLabel(t).replace(/[\u2066\u2069]/g, '') + '.srt', path: '', content: text }, true);
@@ -143,7 +154,7 @@
     if (P().rememberTracks !== false && !hadExternalSub && info.subs && info.subs.length) {
       const mem = tracksMem()[folderOf(item.path)];
       if (mem && mem.s && mem.s !== 'off') {
-        const hit = info.subs.find((s) => s.lang === mem.s && s.text);
+        const hit = info.subs.find((s) => s.lang === mem.s);
         if (hit && serial === playbackSerial) X.setSub(hit.n, true);
       }
     }
@@ -212,8 +223,7 @@
     const items = [{ label: L('بدون ترجمة', 'No subtitles'), checked: !curSub, fn: () => { clearSubtitle(); cur.sub = -1; cur.subOff = true; rememberTrack('s', 'off'); showOsd(L('الترجمة: إيقاف', 'Subtitles: off')); } }];
     if (curSub && cur.sub < 0) items.push({ label: curSub.name, checked: true });
     ((info && info.subs) || []).forEach((s) => {
-      items.push(s.text ? { label: trackLabel(s), checked: cur.sub === s.n && !!curSub, fn: () => X.setSub(s.n) }
-        : { label: trackLabel(s) + L(' (صورية، غير مدعومة)', ' (image based, not supported)'), disabled: true });
+      items.push({ label: trackLabel(s) + (s.text ? '' : L(' (صورة)', ' (image)')), checked: cur.sub === s.n && !!curSub, fn: () => X.setSub(s.n) });
     });
     openList(rect, items, null, mark);
   }
