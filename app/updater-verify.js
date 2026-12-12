@@ -2,6 +2,7 @@
 // Checks a downloaded installer against the SHA256SUMS.txt published next to it in the same GitHub release.
 const fs = require('fs');
 const crypto = require('crypto');
+const path = require('path');
 function sumsUrlFor(assetUrl) {
   const m = /^(https:\/\/github\.com\/[^/]+\/[^/]+\/releases\/download\/[^/]+\/)[^/]+$/.exec(String(assetUrl || ''));
   return m ? m[1] + 'SHA256SUMS.txt' : null;
@@ -20,7 +21,21 @@ function sha256File(file) {
     s.on('data', (d) => h.update(d)); s.on('error', reject); s.on('end', () => resolve(h.digest('hex')));
   });
 }
-// Returns {state:'ok'|'mismatch'|'unchecked', reason?}. Only a real mismatch is a failure; a missing or unreadable list never blocks the update.
+function installerPath(info, repos, dir) {
+  if (!/^\d+\.\d+\.\d+$/.test(info.version)) throw new Error('Invalid update version');
+  const supported = ['Bplus-' + info.version + '-Setup.exe', 'Bplus-Media-Player-' + info.version + '-Setup.exe'];
+  const { name, url } = info.asset;
+  if (!supported.includes(name) || !repos.some(repo => ['v' + info.version, info.version].some(tag =>
+    url === 'https://github.com/' + repo + '/releases/download/' + tag + '/' + name))) {
+    throw new Error('Invalid update installer');
+  }
+  return path.join(dir, name);
+}
+async function matchesInstaller(file, digest) {
+  try { return /^[0-9a-f]{64}$/.test(digest) && await sha256File(file) === digest; }
+  catch { return false; }
+}
+// Returns {state:'ok'|'mismatch'|'unchecked', reason?}. Caller treats missing or unreadable checksums as unverified.
 async function verifyInstaller({ fetchFn, assetUrl, assetName, file, onLog = () => {} }) {
   const url = sumsUrlFor(assetUrl);
   if (!url) return { state: 'unchecked', reason: 'no checksum list for this URL' };
@@ -34,6 +49,6 @@ async function verifyInstaller({ fetchFn, assetUrl, assetName, file, onLog = () 
   if (!want) return { state: 'unchecked', reason: 'no line for ' + assetName };
   const got = await sha256File(file);
   if (got !== want) { onLog('CHECKSUM MISMATCH want ' + want + ' got ' + got); return { state: 'mismatch', reason: 'checksum mismatch' }; }
-  return { state: 'ok' };
+  return { state: 'ok', digest: want };
 }
-module.exports = { sumsUrlFor, findHash, sha256File, verifyInstaller };
+module.exports = { sumsUrlFor, findHash, sha256File, verifyInstaller, installerPath, matchesInstaller };

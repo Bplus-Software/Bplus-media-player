@@ -882,13 +882,17 @@ public class MainActivity extends Activity {
                     .edit()
                     .putBoolean("favorite:" + t.uri, !prefs.getBoolean("favorite:" + t.uri, false))
                     .apply();
-                showLibrary();
+                if (!q) showLibrary();
+                else queue();
               } else if (n == 0) {
                 if (q) open(t, true);
                 else openLibraryTrack(t);
               } else if (n == 1) {
-                s.queue.add(t);
-                toast(tr("تمت الإضافة إلى القائمة", "Added to queue"));
+                boolean added = s.enqueue(t);
+                toast(added
+                    ? tr("تمت الإضافة إلى القائمة", "Added to queue")
+                    : tr("الملف موجود بالفعل في القائمة", "Already in queue"));
+                if (q) queue();
               } else {
                 ArrayList<Track> a = q ? s.queue : library();
                 int i = -1;
@@ -920,6 +924,8 @@ public class MainActivity extends Activity {
   }
 
   void queue() {
+    if (s == null) return;
+    if (activeSheet != null) activeSheet.dismiss();
     LinearLayout l = col();
     pad(l, 16);
     for (Track t : new ArrayList<>(s.queue)) addTrack(l, t, true);
@@ -929,23 +935,23 @@ public class MainActivity extends Activity {
             tr("تكرار", "Repeat") + (s.repeat ? " ✓" : ""),
             () -> {
               s.repeat = !s.repeat;
-              toast(s.repeat ? tr("التكرار مفعّل", "Repeat on") : tr("التكرار متوقف", "Repeat off"));
+              queue();
             }));
     tools.addView(
         button(
             tr("عشوائي", "Shuffle") + (s.shuffle ? " ✓" : ""),
             () -> {
               s.shuffle = !s.shuffle;
-              toast(s.shuffle ? tr("العشوائي مفعّل", "Shuffle on") : tr("العشوائي متوقف", "Shuffle off"));
+              queue();
             }));
     tools.addView(
         button(
             tr("بالاسم", "By name"),
             () -> {
               Track t = s.track();
-              s.queue.sort(Comparator.comparing(a -> a.name.toLowerCase()));
+              s.queue.sort(Comparator.comparing(a -> a.name.toLowerCase(Locale.ROOT)));
               s.index = s.queue.indexOf(t);
-              toast("✓");
+              queue();
             }));
     l.addView(tools);
     ScrollView sc = new ScrollView(this);
@@ -1067,7 +1073,7 @@ public class MainActivity extends Activity {
       if (first) {
         s.load(t, false);
         first = false;
-      } else s.queue.add(t);
+      } else s.enqueue(t);
     }
     showPlayer();
   }
@@ -1155,7 +1161,7 @@ public class MainActivity extends Activity {
         for (Track other : library())
           if (!other.uri.equals(t.uri)
               && parent.equals(prefs.getString("parent:" + other.uri, ""))
-              && other.name.toLowerCase(Locale.ROOT).endsWith(ext)) s.queue.add(other);
+              && other.name.toLowerCase(Locale.ROOT).endsWith(ext)) s.enqueue(other);
     }
     showPlayer();
   }
@@ -2028,8 +2034,10 @@ public class MainActivity extends Activity {
                         : a.equals("next")
                             ? android.R.drawable.ic_media_next
                             : android.R.drawable.ic_media_play),
-                a,
-                a,
+                a.equals("prev") ? tr("السابق", "Previous")
+                    : a.equals("next") ? tr("التالي", "Next") : tr("تشغيل أو إيقاف", "Play or pause"),
+                a.equals("prev") ? tr("السابق", "Previous")
+                    : a.equals("next") ? tr("التالي", "Next") : tr("تشغيل أو إيقاف", "Play or pause"),
                 pi));
       }
       Rect hint = new Rect();

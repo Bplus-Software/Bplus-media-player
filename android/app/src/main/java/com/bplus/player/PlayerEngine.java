@@ -69,6 +69,12 @@ public class PlayerEngine {
   public void open(Uri u, boolean aud, long resume) {
     uri = u;
     suburi = null;
+    originalSub = null;
+    subDelay = 0;
+    exo.setTrackSelectionParameters(exo.getTrackSelectionParameters().buildUpon()
+        .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+        .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+        .build());
     audioOnly = aud;
     exo.setMediaItem(new MediaItem.Builder().setUri(u).build());
     exo.prepare();
@@ -277,7 +283,7 @@ public class PlayerEngine {
           String n =
               f.label != null
                   ? f.label
-                  : f.language != null ? f.language : "Track " + (out.size() + 1);
+                  : f.language != null ? f.language : Lang.tr(context, "مسار ", "Track ") + (out.size() + 1);
           out.add(new TrackDescription(out.size(), n, g, k));
         }
     return out.toArray(new TrackDescription[0]);

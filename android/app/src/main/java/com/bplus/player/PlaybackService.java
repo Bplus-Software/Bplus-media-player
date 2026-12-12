@@ -61,12 +61,7 @@ public class PlaybackService extends Service {
 
           public void onPlaybackStateChanged(int state) {
             if (state == Player.STATE_ENDED) {
-              save();
-              if (getSharedPreferences("prefs", 0).getBoolean("autoNext", true)
-                  || getSharedPreferences("prefs", 0).getBoolean("repeat", false)
-                  || repeat)
-                advanceAfterEnd();
-              else pause();
+              advanceAfterEnd();
             }
             notifyState();
             if (changed != null) changed.run();
@@ -206,6 +201,7 @@ public class PlaybackService extends Service {
 
   public void load(Track t, boolean append) {
     if (!append) {
+      save();
       queue.clear();
       index = -1;
     }
@@ -284,11 +280,12 @@ public class PlaybackService extends Service {
           getSharedPreferences("prefs", 0).getBoolean("remember", true)
               ? getSharedPreferences("resume", 0).getLong(track().uri.toString(), 0)
               : 0);
-    } else {
-      player.play();
-      lastActive = android.os.SystemClock.elapsedRealtime();
-      notifyState();
+    } else if (player.exo.getPlaybackState() == Player.STATE_ENDED) {
+      player.setTime(0);
     }
+    player.play();
+    lastActive = android.os.SystemClock.elapsedRealtime();
+    notifyState();
   }
 
   public void pause() {
@@ -307,26 +304,54 @@ public class PlaybackService extends Service {
   }
 
   void advanceAfterEnd() {
-    if (repeat || getSharedPreferences("prefs", 0).getBoolean("repeat", false)) playIndex(index);
-    else next(1);
+    clearCompletedPosition();
+    if (repeat || getSharedPreferences("prefs", 0).getBoolean("repeat", false)) {
+      player.setTime(0);
+      player.play();
+    } else if (getSharedPreferences("prefs", 0).getBoolean("autoNext", true)
+        && move(1)) {
+      player.play();
+    } else {
+      pause();
+    }
   }
 
-  public void next(int d) {
-    if (queue.isEmpty()) return;
-    int n = shuffle ? new Random().nextInt(queue.size()) : index + d;
-    if (n >= queue.size()) {
-      pause();
-      player.setTime(0);
-      return;
+  boolean enqueue(Track item) {
+    for (Track existing : queue) if (existing.uri.equals(item.uri)) return false;
+    queue.add(item);
+    return true;
+  }
+
+  public void next(int direction) {
+    move(direction);
+  }
+
+  private boolean move(int direction) {
+    if (queue.isEmpty()) return false;
+    int target = index + direction;
+    if (shuffle && queue.size() > 1 && track() != null) {
+      target = new Random().nextInt(queue.size() - 1);
+      if (target >= index) target++;
     }
-    if (n < 0) n = 0;
-    playIndex(n);
+    if (target < 0 || target >= queue.size()) return false;
+    playIndex(target);
+    return true;
+  }
+
+  private void clearCompletedPosition() {
+    Track t = track();
+    if (t != null) getSharedPreferences("resume", 0).edit().remove(t.uri.toString()).apply();
   }
 
   public void save() {
     Track t = track();
-    if (t != null && player.getTime() > 0)
-      getSharedPreferences("resume", 0).edit().putLong(t.uri.toString(), player.getTime()).apply();
+    if (t == null || player.exo.getPlaybackState() == Player.STATE_IDLE) return;
+    long at = player.getTime();
+    if (player.exo.getPlaybackState() == Player.STATE_ENDED || at <= 0) {
+      clearCompletedPosition();
+    } else if (getSharedPreferences("prefs", 0).getBoolean("remember", true)) {
+      getSharedPreferences("resume", 0).edit().putLong(t.uri.toString(), at).apply();
+    }
   }
 
   public void stopPlayback() {
