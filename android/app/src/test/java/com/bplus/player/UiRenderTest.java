@@ -1210,14 +1210,34 @@ public class UiRenderTest {
   }
 
   @Test
+  public void queueToggleUpdatesTheVisibleMenu() throws Exception {
+    for (boolean english : new boolean[] {false, true}) {
+      a.prefs.edit().putString("lang", english ? "en" : "ar").apply();
+      a.showLibrary();
+      service.repeat = false;
+      a.queue();
+      String label = english ? "Repeat" : "تكرار";
+      findText(a.activeSheet.getWindow().getDecorView(), label).performClick();
+      Assert.assertTrue(service.repeat);
+      Assert.assertTrue(hasText(a.activeSheet.getWindow().getDecorView(), label + " ✓"));
+      renderSheet(english ? "review-queue-en" : "review-queue-ar");
+      a.activeSheet.dismiss();
+    }
+  }
+
+  @Test
   public void manualNextOverridesRepeatButEndRepeats() {
     Track one = video("One.mp3"), two = video("Two.mp3");
     service.loadList(java.util.Arrays.asList(one, two), one);
     a.prefs.edit().putBoolean("repeat", true).apply();
     service.next(1);
     Assert.assertEquals(two.uri, service.track().uri);
+    a.getSharedPreferences("resume", 0).edit().putLong(two.uri.toString(), 90000).apply();
     service.advanceAfterEnd();
     Assert.assertEquals(two.uri, service.track().uri);
+    Assert.assertFalse(a.getSharedPreferences("resume", 0).contains(two.uri.toString()));
+    Assert.assertEquals(0, service.player.getTime());
+    Assert.assertFalse(service.enqueue(new Track(two.uri, "Other Name.mp3")));
     service.next(-1);
     Assert.assertEquals(one.uri, service.track().uri);
   }

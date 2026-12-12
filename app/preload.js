@@ -29,7 +29,7 @@ contextBridge.exposeInMainWorld('bplus', {
   appVersion:()=>ipcRenderer.invoke('app:version'),
   updateCheck:(pre)=>ipcRenderer.invoke('update:check',!!pre),
   updateDownload:(info)=>ipcRenderer.invoke('update:download',info),
-  updateInstall:(p)=>ipcRenderer.invoke('update:install',p),
+  updateInstall:()=>ipcRenderer.invoke('update:install'),
   updateCancel:()=>ipcRenderer.invoke('update:cancel'),
   updateState:()=>ipcRenderer.invoke('update:state'),
   updatePrompt:(info)=>ipcRenderer.invoke('update:prompt',info),

@@ -97,35 +97,44 @@ async function fetchLatestReleaseOne(pre){
  }catch(e){lastErr+=' | github.com: '+String(e&&e.message||e)}
  return{status:'error',message:lastErr};
 }
+let checkedUpdate=null;
 ipcMain.handle('update:check',async(e,pre)=>{
+ checkedUpdate=null;
  try{
   const rel=await fetchLatestRelease(!!pre);
   if(rel.status==='none')return{status:'none'};
   if(rel.status==='error'){const lp=path.join(app.getPath('userData'),'update-check.log');try{fs.appendFileSync(lp,new Date().toISOString()+' '+(rel.message||'unknown')+'\n')}catch(e){}return{status:'error',message:rel.message,logPath:lp};}
   if(!rel.asset)return{status:'error',message:'no-asset'};
-  return{status:cmpVer(rel.version,app.getVersion())>0?'available':'latest',version:rel.version,name:rel.name,notes:rel.notes,asset:rel.asset};
+  const result={status:cmpVer(rel.version,app.getVersion())>0?'available':'latest',version:rel.version,name:rel.name,notes:rel.notes,asset:rel.asset};
+  if(result.status==='available')checkedUpdate=result;
+  return result;
  }catch(e){return{status:'error',message:String(e&&e.message||e)}}
 });
 let updDownloading=false;
 let updState={phase:'idle',received:0,total:0,version:'',path:'',ctl:null};
-async function downloadUpdate(info){
- if(updDownloading)return{status:'busy'};
+async function downloadUpdate(request){
+ const info=checkedUpdate;
+ if(!info||request?.version!==info.version||request?.asset?.name!==info.asset.name) return {status:'error',message:'Check for updates again before downloading.'};
+ if(updDownloading||installStarting)return{status:'busy'};
  updDownloading=true;
  const lp=path.join(app.getPath('userData'),'update-check.log');
  const log=(s)=>{try{fs.appendFileSync(lp,new Date().toISOString()+' [download] '+s+'\n')}catch(e){}};
  try{
   const nfetch=async(u,o)=>{try{return await require('electron').net.fetch(u,o)}catch(e){if(typeof fetch==='function'&&/BLOCKED|ERR_/i.test(String(e&&e.message||e)))return await fetch(u,o);throw e}};
-  const dest=path.join(app.getPath('temp'),info.asset.name);
+  const dir=path.join(app.getPath('userData'),'updates');
+  const dest=require('./updater-verify').installerPath(info,UPD_REPOS,dir);
+  fs.mkdirSync(dir,{recursive:true});
   log('start '+info.asset.url);
   updState={phase:'downloading',received:0,total:info.asset.size||0,version:info.version||'',path:'',ctl:new AbortController()};
   const res=await require('./updater-dl').downloadResumable({fetchFn:nfetch,url:info.asset.url,dest,expectedSize:info.asset.size||0,headers:{'User-Agent':'Bplus-Player'},cancelSignal:updState.ctl.signal,onProgress:p=>{updState.received=p.received;updState.total=p.total||updState.total;send('update:progress',p)},onLog:log});
   log('done '+res.size+' bytes');
-  // Verify against SHA256SUMS.txt from the same release. A mismatch deletes the file and fails; an unreadable list does not block the update.
+  // Verify against SHA256SUMS.txt from the same release. An installer must match a published checksum.
   const vr=await require('./updater-verify').verifyInstaller({fetchFn:nfetch,assetUrl:info.asset.url,assetName:info.asset.name,file:dest,onLog:log});
   log('checksum: '+vr.state+(vr.reason?' ('+vr.reason+')':''));
   if(vr.state==='mismatch'){try{fs.unlinkSync(dest)}catch(e){}try{fs.unlinkSync(dest+'.part')}catch(e){}throw new Error('The downloaded installer does not match its published checksum. It was deleted. Try again later.')}
+  if(vr.state!=='ok')throw new Error('Could not verify the published installer checksum. Try again or open the releases page.');
   updDownloading=false;
-  updState={phase:'ready',received:res.size,total:res.size,version:info.version||'',path:dest,ctl:null};
+  updState={phase:'ready',digest:vr.digest,received:res.size,total:res.size,version:info.version||'',path:dest,ctl:null};
   return{status:'done',path:dest};
  }catch(err){updDownloading=false;const msg=String(err&&err.message||err);updState={phase:'idle',received:0,total:0,version:'',path:'',ctl:null};if(msg==='CANCELED'){log('canceled by user (partial file kept for resume)');return{status:'canceled'}}log('FAILED '+msg);return{status:'error',message:msg,logPath:lp}}
 }
@@ -136,10 +145,15 @@ ipcMain.handle('update:open-page',(_e,pre)=>shell.openExternal('https://github.c
 ipcMain.handle('update:cancel',()=>{if(updState.ctl){updState.ctl.abort();return true}return false});
 ipcMain.handle('update:state',()=>({phase:updState.phase,received:updState.received,total:updState.total,version:updState.version,path:updState.path}));
 // Starts the installer and closes B+. If something is playing, asks first; 'later' keeps the downloaded installer ready.
-async function finishInstall(setupPath){
+let installStarting=false;
+async function finishInstall(){
+ if(installStarting||updState.phase!=='ready')return 'error';
+ installStarting=true;
+ const ready=updState;
+ try{return await startReadyInstaller(ready)}finally{installStarting=false}
+}
+async function startReadyInstaller(ready){
  const en=uiLang==='en';
- // Only the installer this app downloaded into the temp folder may be started.
- try{const sp=path.resolve(String(setupPath||''));if(path.dirname(sp).toLowerCase()!==path.resolve(app.getPath('temp')).toLowerCase()||!/^Bplus-.*-Setup\.exe$/i.test(path.basename(sp))||!fs.existsSync(sp))return 'error';setupPath=sp}catch(e){return 'error'}
  let playing=false;
  try{playing=!!(win&&!win.isDestroyed()&&await win.webContents.executeJavaScript("(()=>{const v=document.getElementById('player');return !!(v&&v.currentSrc&&!v.paused&&!v.ended)})()"))}catch(e){}
  if(playing){
@@ -149,11 +163,13 @@ async function finishInstall(setupPath){
    buttons:en?['Install now and close B+','Later']:['تثبيت الآن وإغلاق B+','لاحقًا'],defaultId:1,cancelId:1});
   if(r.response!==0)return 'later';
  }
- try{const{spawn}=require('child_process');const c=spawn(setupPath,[],{detached:true,stdio:'ignore'});
+ try{
+  if(!await require('./updater-verify').matchesInstaller(ready.path,ready.digest))return 'error';
+  const{spawn}=require('child_process');const c=spawn(ready.path,[],{detached:true,stdio:'ignore'});
   // Quit only once the installer process really started; a spawn failure arrives as an async 'error' event.
   return await new Promise(res=>{c.once('error',()=>res('error'));c.once('spawn',()=>{c.unref();res('started');app.quit()})})}catch(err){return 'error'}
 }
-ipcMain.handle('update:install',async(e,setupPath)=>finishInstall(setupPath));
+ipcMain.handle('update:install',()=>finishInstall());
 ipcMain.handle('update:prompt',async(e,info)=>{
  const en=uiLang==='en';
  const r=await dialog.showMessageBox(win,{type:'info',title:'B+',noLink:true,
@@ -162,7 +178,7 @@ ipcMain.handle('update:prompt',async(e,info)=>{
   buttons:en?['Download and install','Later']:['تنزيل وتثبيت','لاحقًا'],defaultId:0,cancelId:1});
  if(r.response!==0)return false;
  const d=await downloadUpdate(info);
- if(d.status==='done'){return (await finishInstall(d.path))==='started'}
+ if(d.status==='done'){return (await finishInstall())==='started'}
  if(d.status==='canceled'||d.status==='busy')return false;
  await dialog.showMessageBox(win,{type:'error',title:'B+',noLink:true,message:en?'Download failed. Check your internet connection and try again.':'فشل التنزيل. تحقق من اتصال الإنترنت وحاول مجددًا.'});
  return false;
