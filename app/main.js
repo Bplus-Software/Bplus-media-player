@@ -132,7 +132,7 @@ async function downloadUpdate(info){
 ipcMain.handle('update:download',async(e,info)=>downloadUpdate(info));
 const ABOUT_LINKS={mail:'mailto:basem.sadoun@gmail.com',facebook:'https://www.facebook.com/share/1Dc1WUNHUF/',youtube:'https://youtube.com/@basem.sadoun',github:'https://github.com/Bplus-Software',app0:'https://github.com/Bplus-Software/Bplus-media-player',app1:'https://github.com/Bplus-Software/Bplus-Offline-Share',app2:'https://github.com/Bplus-Software/Bplus-windows-tweaks',app3:'https://github.com/Bplus-Software/Bplus-Cad-Tools',app4:'https://github.com/Bplus-Software/Bplus-Downloader'};
 ipcMain.handle('about:open',(e,key)=>{const u=Object.prototype.hasOwnProperty.call(ABOUT_LINKS,key)?ABOUT_LINKS[key]:null;return u?shell.openExternal(u):false});
-ipcMain.handle('update:open-page',()=>shell.openExternal('https://github.com/'+UPD_REPO+'/releases/latest'));
+ipcMain.handle('update:open-page',(_e,pre)=>shell.openExternal('https://github.com/'+UPD_REPOS[0]+'/releases'+(pre===true?'':'/latest')));
 ipcMain.handle('update:cancel',()=>{if(updState.ctl){updState.ctl.abort();return true}return false});
 ipcMain.handle('update:state',()=>({phase:updState.phase,received:updState.received,total:updState.total,version:updState.version,path:updState.path}));
 // Starts the installer and closes B+. If something is playing, asks first; 'later' keeps the downloaded installer ready.

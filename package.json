@@ -1,6 +1,6 @@
 {
   "name": "bplus-player",
-  "version": "1.0.42",
+  "version": "1.0.43",
   "description": "B+ media player",
   "main": "app/main.js",
   "license": "MIT",

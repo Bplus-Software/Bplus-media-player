@@ -33,7 +33,7 @@ contextBridge.exposeInMainWorld('bplus', {
   updateCancel:()=>ipcRenderer.invoke('update:cancel'),
   updateState:()=>ipcRenderer.invoke('update:state'),
   updatePrompt:(info)=>ipcRenderer.invoke('update:prompt',info),
-  updateOpenPage:()=>ipcRenderer.invoke('update:open-page'),
+  updateOpenPage:(pre)=>ipcRenderer.invoke('update:open-page',!!pre),
   openAbout:(key)=>ipcRenderer.invoke('about:open',key),
   onUpdateProgress:(cb)=>ipcRenderer.on('update:progress',(e,p)=>cb(p)),
   systemTheme:()=>ipcRenderer.invoke('system:theme'),
