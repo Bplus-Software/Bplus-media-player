@@ -6,16 +6,16 @@ ${StrStr}
 ${UnStrStr}
 !define EXE "Bplus Media Player.exe"
 !define OLDEXE "B+.exe"
-Name "B+ Media Player 1.0.42"
-OutFile "../dist/Bplus-Media-Player-1.0.42-Setup.exe"
+Name "B+ Media Player 1.0.43"
+OutFile "../dist/Bplus-Media-Player-1.0.43-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\Bplus Software\bplus media player"
 InstallDirRegKey HKCU "Software\Bplus" "InstallLocation"
 RequestExecutionLevel user
 SetCompressor /SOLID zlib
-VIProductVersion "1.0.42.0"
+VIProductVersion "1.0.43.0"
 VIAddVersionKey "ProductName" "B+ Media Player"
 VIAddVersionKey "FileDescription" "B+ per-user installer"
-VIAddVersionKey "FileVersion" "1.0.42"
+VIAddVersionKey "FileVersion" "1.0.43"
 VIAddVersionKey "CompanyName" "Bplus Software"
 VIAddVersionKey "LegalCopyright" "Bplus Software"
 !define MUI_ABORTWARNING
@@ -154,19 +154,26 @@ Section "B+"
  WriteRegStr HKCU "Software\Bplus" "AppId" "com.bplus.player"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "InstallLocation" "$INSTDIR"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "AppId" "com.bplus.player"
- ; Rename from v1.5 and earlier: remove old shortcut names, keep one entry per location.
- Delete "$DESKTOP\B+.lnk"
+ ; Same Start Menu group name as the other Bplus apps, in the current user's Programs directory.
+ CreateDirectory "$SMPROGRAMS\Bplus Software"
+ ClearErrors
+ CreateShortcut "$SMPROGRAMS\Bplus Software\B+ Media Player.lnk" "$INSTDIR\${EXE}"
+ IfErrors start_shortcut_failed
+ ; Remove old shortcuts only once the replacement exists. Do not remove any other app's links.
  Delete "$SMPROGRAMS\B+\B+.lnk"
  RMDir "$SMPROGRAMS\B+"
- Delete "$DESKTOP\B+ Media Player.lnk"
  Delete "$SMPROGRAMS\B+ Media Player\B+ Media Player.lnk"
  RMDir "$SMPROGRAMS\B+ Media Player"
- CreateDirectory "$SMPROGRAMS\B+ Media Player"
- CreateShortcut "$SMPROGRAMS\B+ Media Player\B+ Media Player.lnk" "$INSTDIR\${EXE}"
+ Goto start_shortcut_done
+ start_shortcut_failed:
+ DetailPrint "Could not create the Start Menu shortcut in Bplus Software. Existing Start Menu shortcuts were left in place."
+ start_shortcut_done:
+ Delete "$DESKTOP\B+.lnk"
+ Delete "$DESKTOP\B+ Media Player.lnk"
  CreateShortcut "$DESKTOP\B+ Media Player.lnk" "$INSTDIR\${EXE}"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "DisplayName" "B+ Media Player"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "Publisher" "Bplus Software"
- WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "DisplayVersion" "1.0.42"
+ WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "DisplayVersion" "1.0.43"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "UninstallString" '$\"$INSTDIR\Uninstall Bplus.exe$\"'
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "DisplayIcon" "$INSTDIR\${EXE}"
  WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bplus" "NoModify" 1
@@ -224,6 +231,9 @@ Section "Uninstall"
  Delete "$DESKTOP\B+ Media Player.lnk"
  Delete "$SMPROGRAMS\B+ Media Player\B+ Media Player.lnk"
  RMDir "$SMPROGRAMS\B+ Media Player"
+ Delete "$SMPROGRAMS\Bplus Software\B+ Media Player.lnk"
+ ; Shared Start Menu group: remove it only if empty.
+ RMDir "$SMPROGRAMS\Bplus Software"
  !insertmacro RemoveType mp4
  !insertmacro RemoveType m4v
  !insertmacro RemoveType mov
