@@ -10,7 +10,7 @@ const dir = path.join(__dirname, 'fixtures', 'codecs');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const CASES = [
-  ['MP4  H.264 + AAC (baseline)', 'h264-aac.mp4', true],
+  ['MP4  H.264 + AAC (baseline)', '../synthetic-8s-h264-aac.mp4', true],
   ['MKV  H.264 + AAC', 'h264-aac.mkv', null],
   ['TS   H.264 + AAC', 'h264-aac.ts', null],
   ['MP4  H.264 + AC3', 'h264-ac3.mp4', null],

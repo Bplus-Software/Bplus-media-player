@@ -113,7 +113,13 @@ int main(int argc, char** argv) {
   std::wstring wpath(path.begin(), path.end());
   IMFSourceReader* reader = nullptr;
   HRESULT hr = MFCreateSourceReaderFromURL(wpath.c_str(), nullptr, &reader);
-  if (FAILED(hr) || !reader) { sendError("open 0x" + std::to_string((unsigned long)hr)); return 1; }
+  if (FAILED(hr) || !reader) {
+    char msg[64];
+    _snprintf_s(msg, sizeof(msg), _TRUNCATE, "open 0x%08lx", (unsigned long)hr);
+    sendError(msg);
+    logj("{\"error\":\"%s\"}", msg);
+    return 1;
+  }
 
   PROPVARIANT var; PropVariantInit(&var);
   LONGLONG dur100 = 0;
