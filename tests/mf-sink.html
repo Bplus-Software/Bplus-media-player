@@ -42,6 +42,8 @@ function mockBridge() {
     state.audioTimer = setInterval(() => { if (state.playing) b.onAudio(audioChunk(state.posMs)); }, 20);
   };
   b.stop = () => { state.playing = false; };
+  b.play = () => { b.start(); };
+  b.pause = () => { b.stop(); };
   b.wantMore = () => {};
   return b;
 }

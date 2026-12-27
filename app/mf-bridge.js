@@ -89,12 +89,21 @@ class MfBridge {
       child.stdout.on('data', (chunk) => {
         let packets;
         try { packets = this.reader.push(chunk); }
-        catch (e) { if (!settled) { settled = true; this.pending = null; reject(e); } return; }
+        catch (e) {
+          this.lastError = 'parse: ' + (e && e.message);
+          this.onLog(JSON.stringify({ bridgeError: this.lastError }));
+          if (!settled) { settled = true; this.pending = null; reject(e); }
+          return;
+        }
         for (const p of packets) {
           if (p.kind === 'info' && this.pending) { const { resolve: r } = this.pending; this.pending = null; settled = true; r(p.info); continue; }
           if (p.kind === 'video') this.stats.video++;
           if (p.kind === 'audio') this.stats.audio++;
-          this.send(p);
+          try { this.send(p); }
+          catch (e) {
+            this.lastError = 'send: ' + (e && e.message);
+            this.onLog(JSON.stringify({ bridgeError: this.lastError }));
+          }
         }
       });
       let err = '';

@@ -207,7 +207,12 @@
         this.frames = this.frames.slice(pick + 1);
       }
       this.scheduleAudio();
-      if (this.frames.length < 3 && this.bridge && this.bridge.wantMore) this.bridge.wantMore();
+      // Flow control: the decoder runs at decode speed, so hold it while the queue is deep and
+      // let it go again when the picture catches up. The pipe stays the only large buffer.
+      if (this.bridge) {
+        if (this.frames.length > 60 && !this.flowPaused) { this.bridge.pause(); this.flowPaused = true; }
+        else if (this.frames.length < 15 && this.flowPaused) { this.bridge.play(); this.flowPaused = false; }
+      }
       if (this.duration && t >= this.duration - 0.02) { this.finish(); return; }
       if (nowMs() - this.lastPaintAt > 250) {
         this.lastPaintAt = nowMs();
@@ -263,6 +268,9 @@
     play() {
       if (!this.active) return Promise.resolve();
       if (this.audioCtx && this.audioCtx.state === 'suspended') this.audioCtx.resume();
+      // The decoder starts closed and waits for this: without it the helper never sends a frame.
+      if (this.bridge) this.bridge.play();
+      this.flowPaused = false;
       this.paused = false;
       this.ended = false;
       this.reanchor();
@@ -286,6 +294,7 @@
     seek(sec) {
       if (!this.active) return;
       const t = Math.max(0, Math.min(this.duration || sec, sec));
+      this.flowPaused = false;
       this.seekingFlag = true;
       this.video.dispatchEvent(new Event('seeking'));
       this.frames.length = 0;
