@@ -95,10 +95,16 @@ int main(int argc, char** argv) {
   }
   g_in = GetStdHandle(STD_INPUT_HANDLE);
   logj("{\"argv\":\"%s\",\"argc\":%d}", path.c_str(), argc);
-  if (path.size() < 3 || !isalpha((unsigned char)path[0]) || path[1] != ':' || (path[2] != '\\' && path[2] != '/')) {
-    sendError("bad path: " + path);
-    logj("{\"error\":\"bad path\"}");
-    return 1;
+  // Relative paths are fine; normalise whatever we are given so a stray leading slash cannot
+  // turn a drive path into something Media Foundation refuses.
+  {
+    wchar_t full[MAX_PATH * 2];
+    std::wstring w(path.begin(), path.end());
+    DWORD n = GetFullPathNameW(w.c_str(), (DWORD)(sizeof(full) / sizeof(full[0])), full, nullptr);
+    if (n > 0 && n < sizeof(full) / sizeof(full[0])) {
+      char narrow[MAX_PATH * 2];
+      if (WideCharToMultiByte(CP_UTF8, 0, full, -1, narrow, (int)sizeof(narrow), nullptr, nullptr) > 0) path = narrow;
+    }
   }
 
   if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) { sendError("com"); return 1; }
