@@ -39,6 +39,9 @@ jobs:
       - name: Protocol, frames, audio and seek from the real decoder
         run: node tests/verify-mfstream.cjs native/mfstream.exe tests/fixtures/synthetic-8s-h264-aac.mp4
 
+      - name: NV12 colours and orientation in the painter
+        run: npx electron tests/mf-paint.ui.cjs
+
       - name: Decode to renderer, end to end
         env:
           MFSTREAM: ${{ github.workspace }}\native\mfstream.exe

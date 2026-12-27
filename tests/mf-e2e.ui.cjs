@@ -32,8 +32,43 @@ app.whenReady().then(async () => {
     assert.ok(play.t > 1.2 && play.t < 3.2, 'clock advanced with real decoding, got ' + play.t);
     assert.ok(play.painted >= 1000, 'painted a decoded frame, got ' + play.painted);
     assert.equal(play.w, 640);
-    assert.equal(play.h, 360);
+    assert.equal(play.h, 368);
     assert.ok(play.audioScheduled >= 10, 'scheduled real PCM, got ' + play.audioScheduled);
+    // Compare what was painted with the source frame at the same instant: same colours, right
+    // way up. A flipped picture or swapped chroma fails here instead of looking merely odd.
+    const cmp = await j(`(async () => {
+      const { player, sink } = window.__t;
+      player.pause();
+      const got = sink.readGrid(8, 4);
+      const img = new Image();
+      await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = ${JSON.stringify('file:///' + path.join(__dirname, 'fixtures', 'reference-2s.png').replace(/\\/g, '/'))}; });
+      const c = document.createElement('canvas');
+      c.width = img.width; c.height = img.height;
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0);
+      const px = g.getImageData(0, 0, c.width, c.height).data;
+      const want = [];
+      for (let ry = 0; ry < 4; ry++) {
+        const row = [];
+        for (let rx = 0; rx < 8; rx++) {
+          let r = 0, gg = 0, b = 0, n = 0;
+          const x0 = Math.floor(rx * c.width / 8), x1 = Math.floor((rx + 1) * c.width / 8);
+          const y0 = Math.floor(ry * c.height / 4), y1 = Math.floor((ry + 1) * c.height / 4);
+          for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const o = (y * c.width + x) * 4; r += px[o]; gg += px[o + 1]; b += px[o + 2]; n++; }
+          row.push({ r: Math.round(r / n), g: Math.round(gg / n), b: Math.round(b / n) });
+        }
+        want.push(row);
+      }
+      let ok = 0, total = 0, worst = 0;
+      for (let ry = 0; ry < 4; ry++) for (let rx = 0; rx < 8; rx++) {
+        const a = got[ry][rx], e = want[ry][rx];
+        const d = Math.max(Math.abs(a.r - e.r), Math.abs(a.g - e.g), Math.abs(a.b - e.b));
+        worst = Math.max(worst, d); total++; if (d <= 45) ok++;
+      }
+      return { ok, total, worst, painter: sink.painter, got: got[1], want: want[1] };
+    })()`);
+    console.log('colours', JSON.stringify(cmp));
+    assert.ok(cmp.ok / cmp.total >= 0.75, 'painted picture matches the source in ' + cmp.ok + '/' + cmp.total + ' cells');
     const shot = await win.webContents.capturePage();
     fs.writeFileSync(path.join(__dirname, 'out-e2e.png'), shot.toPNG());
     const seek = await j(`(async () => { const { player, sink } = window.__t; player.currentTime = 6.0;

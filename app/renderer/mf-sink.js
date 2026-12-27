@@ -11,11 +11,11 @@
     'varying vec2 uv;',
     'uniform sampler2D texY;',
     'uniform sampler2D texUV;',
-    'uniform float h;',
     'void main(){',
-    '  float y=texture2D(texY,uv).r;',
-    '  vec2 uvq=texture2D(texUV,vec2(uv.x,1.0-uv.y)).rg;',
-    '  float u=uvq.x-0.5; float v=uvq.y-0.5;',
+    '  vec2 t=vec2(uv.x,1.0-uv.y);',
+    '  float y=texture2D(texY,t).r;',
+    '  vec2 c=texture2D(texUV,t).ra;',
+    '  float u=c.x-0.5; float v=c.y-0.5;',
     '  y=y-0.0625;',
     '  float r=y+1.5958*v;',
     '  float g=y-0.3917*u-0.8129*v;',
@@ -68,7 +68,7 @@
       if (host) host.insertBefore(c, this.video.nextSibling);
       this.canvas = c;
       try {
-        const gl = c.getContext('webgl', {alpha: false, premultipliedAlpha: false, desynchronized: true}) ||
+        const gl = c.getContext('webgl', {alpha: false, premultipliedAlpha: false, preserveDrawingBuffer: true}) ||
                    c.getContext('experimental-webgl');
         if (!gl) throw new Error('no webgl');
         const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
@@ -314,6 +314,40 @@
       this.rate = r;
       this.reanchor();
       if (this.bridge) this.bridge.setRate(r);
+    }
+
+    /* Average colour of each cell of a cols x rows grid, in display order (row 0 = top).
+       The tests compare this against the source picture. */
+    readGrid(cols, rows) {
+      if (!this.canvas) return null;
+      const w = this.canvas.width, h = this.canvas.height;
+      let px = null;
+      if (this.gl) {
+        const buf = new Uint8Array(w * h * 4);
+        this.gl.readPixels(0, 0, w, h, this.gl.RGBA, this.gl.UNSIGNED_BYTE, buf);
+        px = buf;
+      } else if (this.ctx2d) {
+        px = this.ctx2d.getImageData(0, 0, w, h).data;
+      } else return null;
+      const out = [];
+      for (let ry = 0; ry < rows; ry++) {
+        const row = [];
+        for (let rx = 0; rx < cols; rx++) {
+          let r = 0, g = 0, b = 0, n = 0;
+          const x0 = Math.floor(rx * w / cols), x1 = Math.floor((rx + 1) * w / cols);
+          const y0 = Math.floor(ry * h / rows), y1 = Math.floor((ry + 1) * h / rows);
+          for (let y = y0; y < y1; y++) {
+            const sy = this.gl ? (h - 1 - y) : y;
+            for (let x = x0; x < x1; x++) {
+              const o = (sy * w + x) * 4;
+              r += px[o]; g += px[o + 1]; b += px[o + 2]; n++;
+            }
+          }
+          row.push({ r: Math.round(r / n), g: Math.round(g / n), b: Math.round(b / n) });
+        }
+        out.push(row);
+      }
+      return out;
     }
 
     setVolume(v) { this.volume = v; if (this.gain) this.gain.gain.value = this.muted ? 0 : v; }
