@@ -32,7 +32,7 @@ app.whenReady().then(async () => {
     assert.ok(play.t > 1.2 && play.t < 3.2, 'clock advanced with real decoding, got ' + play.t);
     assert.ok(play.painted >= 1000, 'painted a decoded frame, got ' + play.painted);
     assert.equal(play.w, 640);
-    assert.equal(play.h, 368);
+    assert.equal(play.h, 360);
     assert.ok(play.audioScheduled >= 10, 'scheduled real PCM, got ' + play.audioScheduled);
     const shot = await win.webContents.capturePage();
     fs.writeFileSync(path.join(__dirname, 'out-e2e.png'), shot.toPNG());

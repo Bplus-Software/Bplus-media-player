@@ -21,6 +21,8 @@
 #include <stdarg.h>
 #include <string>
 #include <deque>
+#include <vector>
+#include <string.h>
 
 #pragma comment(lib, "mfplat.lib")
 #pragma comment(lib, "mfreadwrite.lib")
@@ -190,7 +192,25 @@ int main(int argc, char** argv) {
         if (SUCCEEDED(sample->ConvertToContiguousBuffer(&buf)) && buf) {
           BYTE* p = nullptr; DWORD len = 0;
           if (SUCCEEDED(buf->Lock(&p, nullptr, &len)) && p) {
-            sendVideo(ms(ts), vw, vh, p, len);
+            // Media Foundation pads NV12 to a 16-row-aligned height, so the buffer is often
+            // taller than the picture. Repack to exactly w*h*3/2 so the renderer's texture
+            // layout never depends on the decoder's padding.
+            const unsigned int tight = (unsigned int)vw * vh * 3 / 2;
+            if (len == tight) {
+              sendVideo(ms(ts), vw, vh, p, len);
+            } else {
+              unsigned int codedH = (unsigned int)((double)len * 2.0 / (3.0 * vw) + 0.5);
+              if (vw && codedH >= vh && (codedH % 2) == 0 && (unsigned int)len >= (unsigned int)vw * codedH * 3 / 2) {
+                std::vector<unsigned char> out(tight);
+                const unsigned char* src = p;
+                for (unsigned int y = 0; y < vh; ++y) memcpy(&out[(size_t)y * vw], src + (size_t)y * vw, vw);
+                const unsigned char* uvSrc = src + (size_t)vw * codedH;
+                memcpy(&out[(size_t)vw * vh], uvSrc, (size_t)vw * (vh / 2));
+                sendVideo(ms(ts), vw, vh, out.data(), tight);
+              } else {
+                sendVideo(ms(ts), vw, vh, p, len);
+              }
+            }
             frames++;
             buf->Unlock();
           }
