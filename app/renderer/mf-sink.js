@@ -238,8 +238,10 @@
       this.bridge = bridge;
       bridge.onFrame = (f) => {
         if (f.ptsMs < this.mediaTime() - 0.5) return; // late after a seek
+        // Never drop the head of the queue: those are the frames the clock is about to reach.
+        // If the decoder outruns the pause, refuse the newest frames instead.
+        if (this.frames.length > 240) return;
         this.frames.push(f);
-        if (this.frames.length > 120) this.frames.shift();
       };
       bridge.onAudio = (p) => {
         if (p.ptsMs < this.mediaTime() - 0.5) return;
