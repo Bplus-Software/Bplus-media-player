@@ -1,0 +1,34 @@
+B+ Media Player 1.0.45 - Third-party notices
+
+B+ uses the FFmpeg shared library (ffmpeg.dll) from the official Electron
+45.2.1 Windows x64 build, based on Chromium. The library is covered by the
+GNU Lesser General Public License, version 2.1 or later. A copy of LGPL 2.1
+is installed in resources/Electron-FFmpeg-LGPL-2.1.txt. The installed
+LICENSE.electron.txt and LICENSES.chromium.html give the Electron and
+Chromium notices. The FFmpeg copyright notice is in LICENSES.chromium.html
+and in the matching source archive.
+
+Corresponding source and build information for ffmpeg.dll:
+Bplus-Media-Player-1.0.45-Electron-FFmpeg-Source-evidence.tar.gz
+Use the source asset listed alongside this Setup on the same download page.
+It is a source download, not a second component needed to run B+.
+The archive describes how to replace the shared DLL with an interface-
+compatible build. The B+ MIT license does not prohibit modification or
+reverse engineering to debug user modifications to the LGPL library.
+
+B+ separately starts the standalone FFmpeg helper
+(resources/ffmpeg/ffmpeg.exe) as a process. This executable is covered by the
+GNU General Public License, version 3 or later. See its LICENSE.txt,
+PROVENANCE.json, and THIRD-PARTY folder, installed alongside the helper.
+Its matching Corresponding Source, dependency notices, and the scripts used
+to build it are in the following asset on the same download page:
+Bplus-Media-Player-1.0.45-FFmpeg-E-Corresponding-Source.tar.gz
+The Electron DLL source and standalone helper source are different.
+
+B+ app code is distributed under the MIT license in the app's LICENSE.
+The bundled Cairo fonts use the SIL Open Font License, in app/fonts/OFL.txt
+inside app.asar. Bundled interface icons are in app/renderer/icons.js.
+Their licenses are in app/renderer/licenses/:
+- Phosphor Icons: MIT, (c) 2023 Phosphor Icons (phosphor-MIT.txt)
+- Lucide: ISC, (c) Lucide Contributors (lucide-ISC.txt)
+- Material Symbols: Apache License 2.0, (c) Google (material-symbols-APACHE-2.0.txt)

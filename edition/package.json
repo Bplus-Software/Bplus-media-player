@@ -1,0 +1,8 @@
+{
+  "name": "bplus-player-windows",
+  "version": "1.0.0",
+  "description": "B+ media player, Windows codecs edition",
+  "main": "app/main.js",
+  "license": "MIT",
+  "productName": "B+ Media Player (Windows)"
+}

@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>B+ Media Player (Windows)</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; media-src 'self' file: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' file: blob: data:;">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header id="titlebar">
+    <div class="tb-side">
+      <div id="brand"><span class="brand-b">B</span><span class="brand-plus">+</span></div>
+      <button id="tb-menu" class="tbtn" title="القائمة">
+        <svg viewBox="0 0 256 256" class="dots3"><path fill="currentColor" d="M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128ZM128,72a12,12,0,1,0-12-12A12,12,0,0,0,128,72Zm0,112a12,12,0,1,0,12,12A12,12,0,0,0,128,184Z"/></svg>
+      </button>
+    </div>
+    <div id="tb-drag"><span id="tb-title" dir="auto"></span></div>
+    <div class="tb-side tb-win">
+      <button class="tbtn" id="tb-subs" title="الترجمة"><svg data-ic="nav-subtitles"></svg></button>
+      <button class="tbtn" id="tb-pl" title="قائمة التشغيل"><svg data-ic="playlist"></svg></button>
+      <button class="tbtn" id="tb-speed" title="سرعة التشغيل"><svg data-ic="m-speed"></svg></button>
+      <button class="tbtn" id="tb-ab" title="تكرار مقطع A-B"><svg data-ic="m-ab"></svg></button>
+      <button class="tbtn" id="tb-opacity" title="شفافية النافذة"><svg data-ic="m-opacity"></svg></button>
+      <button class="tbtn" id="tb-snap" title="لقطة شاشة"><svg data-ic="camera"></svg></button>
+      <button class="tbtn" id="tb-mini" title="نافذة مصغّرة"><svg data-ic="m-mini"></svg></button>
+      <button class="tbtn" id="tb-autohide" title="إخفاء الشريطين العلوي والسفلي تلقائيًا أثناء التشغيل: إيقاف"><svg data-ic="autohide"></svg></button>
+      <button class="tbtn" id="tb-recent" title="الملفات الحديثة">
+        <svg data-ic="recent"></svg>
+      </button>
+      <button class="tbtn" id="tb-open" title="فتح ملف">
+        <svg data-ic="open"></svg>
+      </button>
+      <button class="tbtn" id="tb-pin" title="تثبيت في المقدمة">
+        <svg data-ic="pin"></svg>
+      </button>
+      <span class="tb-sep"></span>
+      <button class="tbtn" id="tb-purefs" title="ملء الشاشة بدون قوائم">
+        <svg data-ic="m-clean"></svg>
+      </button>
+      <button id="win-min" class="win-btn" title="تصغير"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.5 8h9"/></svg></button>
+      <button id="win-max" class="win-btn" title="تكبير"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.8" y="3.8" width="8.4" height="8.4" rx="1"/></svg></button>
+      <button id="win-close" class="win-btn close" title="إغلاق"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></button>
+    </div>
+  </header>
+
+  <div id="stage">
+    <div id="video-wrap">
+      <video id="player" playsinline disableRemotePlayback disablePictureInPicture></video>
+      <div id="drop-hint">
+        <div id="hint-logo"><div class="hint-wordmark" dir="ltr" aria-label="B+ Media Player (Windows)"><span class="wm-b">B<span class="wm-plus">+</span></span><span class="wm-name">Media Player</span></div></div>
+        <div class="hint-sub">أفلت ملفات الفيديو أو الصوت هنا، أو اضغط Ctrl+O</div>
+      </div>
+      <div id="recent-start" hidden></div>
+      <div id="audio-viz" hidden>
+        <img id="audio-cover" alt="" hidden>
+        <div id="eq" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+        <div id="viz-box"><canvas id="viz-canvas" hidden></canvas></div>
+      </div>
+      <div id="osd"></div>
+      <button id="big-play" hidden>
+        <svg class="bp-play" data-ic="play"></svg>
+        <svg class="bp-pause" data-ic="pause" style="display:none"></svg>
+      </button>
+    </div>
+    <aside id="playlist">
+      <div id="pl-head">
+        <span class="pl-title">قائمة التشغيل</span>
+        <span id="pl-count">0</span>
+        <div class="pl-tools">
+          <button id="pl-sort" title="ترتيب"><svg data-ic="sort"></svg></button>
+          <button id="pl-repeat" class="" title="تكرار: إيقاف"><svg data-ic="repeat"></svg><span class="rep-one" hidden>1</span></button>
+          <button id="pl-shuffle" title="تشغيل عشوائي"><svg data-ic="shuffle"></svg></button>
+          <button id="pl-lib" title="المكتبات"><svg data-ic="playlist"></svg></button>
+          <button id="pl-add" title="إضافة ملفات"><svg data-ic="plus"></svg></button>
+          <button id="pl-clear" title="مسح الكل"><svg data-ic="trash"></svg></button>
+        </div>
+      </div>
+      <ul id="pl-list"></ul>
+      <div id="pl-empty">القائمة فارغة<br><span>أضف ملفات للبدء</span></div>
+    </aside>
+  </div>
+
+  <div id="controls">
+    <div id="seek-wrap">
+      <div id="seek-track"><div id="seek-buffer"></div><div id="seek-fill"></div><div id="seek-thumb"></div></div>
+      <input type="range" id="seek" min="0" max="1000" value="0" dir="ltr">
+      <div id="seek-tip" hidden><canvas id="seek-tip-canvas" width="320" height="180"></canvas><div class="tip-time"></div></div>
+    </div>
+    <div id="btn-row">
+      <button id="b-play" class="ctl play" title="تشغيل / إيقاف">
+        <svg class="ic-play" data-ic="play"></svg>
+        <svg class="ic-pause" data-ic="pause" style="display:none"></svg>
+      </button>
+      <button id="b-stop" class="ctl" title="إيقاف"><svg data-ic="stop"></svg></button>
+      <button id="b-prev" class="ctl" title="السابق"><svg data-ic="prev"></svg></button>
+      <button id="b-next" class="ctl" title="التالي"><svg data-ic="next"></svg></button>
+      <span class="bar-sep"></span>
+      <div id="vol-wrap">
+        <button id="b-mute" class="ctl sm" title="كتم الصوت">
+          <svg class="ic-vol" data-ic="volume"></svg>
+          <svg class="ic-muted" data-ic="muted" style="display:none"></svg>
+        </button>
+        <div id="vol-slider-wrap"><div id="vol-track"><div id="vol-fill"></div></div>
+          <input type="range" id="vol" min="0" max="200" value="80" dir="ltr">
+        </div>
+        <span id="vol-num">80</span>
+      </div>
+      <span class="bar-sep"></span>
+      <div id="times"><span id="t-cur">00:00:00</span><span class="sep">/</span><span id="t-dur">00:00:00</span></div>
+      <div id="spacer"></div>
+      <div id="title-label" dir="auto"></div>
+      <button id="b-subvis" class="ctl off" title="انقر بزر الفأرة الأيمن لاختيار ترجمة أو البحث عنها"><svg data-ic="nav-subtitles"></svg></button>
+      <button id="b-mini" class="ctl" title="نافذة مصغّرة"><svg data-ic="m-mini"></svg></button>
+      <button id="b-snap" class="ctl" title="لقطة شاشة">
+        <svg data-ic="camera"></svg>
+      </button>
+      <button id="b-off" class="ctl" title="إيقاف الكمبيوتر بعد انتهاء هذا الفيديو"><svg data-ic="power"></svg></button>
+      <button id="b-speed" class="ctl txt" title="سرعة التشغيل">1×</button>
+      <button id="b-av" class="ctl" title="الصورة والصوت">
+        <svg data-ic="sliders"></svg>
+      </button>
+      <button id="b-set" class="ctl" title="الإعدادات"><svg data-ic="gear"></svg></button>
+      <button id="b-pl" class="ctl" title="قائمة التشغيل">
+        <svg data-ic="playlist"></svg>
+      </button>
+    </div>
+  </div>
+</div>
+<!-- Mini mode: back to the normal window. Outside #controls on purpose: that bar slides away when auto-hide is on. -->
+<button id="mini-back" type="button" title="العودة إلى النافذة العادية"><svg data-ic="m-full"></svg><span>النافذة العادية</span></button>
+<div id="menu-pop" hidden></div>
+<div id="recent-sub" hidden></div>
+<div id="ctx-menu" hidden></div>
+<script src="icons.js"></script>
+<div id="off-dlg" class="off-dlg" hidden><div class="off-box"><div class="off-t" id="off-t"></div><div class="off-n" id="off-n"></div><button id="off-cancel" class="off-btn"></button></div></div>
+<dialog id="file-trash-dialog" aria-labelledby="file-trash-title" aria-describedby="file-trash-question file-trash-detail">
+  <form method="dialog" class="file-trash-form">
+    <header class="file-trash-head"><span class="file-trash-icon" aria-hidden="true"><svg data-ic="trash"></svg></span><h2 id="file-trash-title"></h2></header>
+    <div class="file-trash-copy"><p id="file-trash-question"></p><p id="file-trash-detail"></p></div>
+    <footer class="file-trash-actions">
+      <button type="submit" value="cancel" class="file-trash-cancel" autofocus></button>
+      <button type="submit" value="trash" class="file-trash-accept"></button>
+    </footer>
+  </form>
+</dialog>
+<script src="mf-sink.js"></script>
+<script src="renderer.js"></script>
+<script src="imgsub.js"></script>
+<script src="identity.js"></script>
+<script src="i18n-data.js"></script>
+<script src="i18n.js"></script>
+<script src="sidecar.js"></script>
+<script src="settings.js"></script>
+<script src="extras.js"></script>
+</body>
+</html>

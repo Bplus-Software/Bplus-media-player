@@ -48,6 +48,24 @@ jobs:
           FIXTURE: ${{ github.workspace }}\tests\fixtures\synthetic-8s-h264-aac.mp4
         run: npx electron tests/mf-e2e.ui.cjs
 
+      - name: The edition opens the sink itself
+        env:
+          FIXTURE: ${{ github.workspace }}\tests\fixtures\synthetic-8s-h264-aac.mp4
+        run: |
+          New-Item -ItemType Directory -Force edition\native | Out-Null
+          Copy-Item native\mfstream.exe edition\native\mfstream.exe
+          npx electron tests/edition-switch.ui.cjs
+
+      - name: Collect the frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-codecs-frames
+          path: |
+            tests/out-e2e.png
+            tests/out-edition.png
+          if-no-files-found: warn
+
       - name: Collect the frame the renderer painted
         if: always()
         uses: actions/upload-artifact@v4
