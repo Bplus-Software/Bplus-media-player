@@ -65,6 +65,7 @@ jobs:
           path: |
             tests/out-e2e.png
             tests/out-edition.png
+            native/mfstream.exe
           if-no-files-found: warn
 
       - name: Collect the frame the renderer painted
