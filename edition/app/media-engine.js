@@ -6,7 +6,7 @@ const crypto=require('crypto');
 const {pathToFileURL}=require('url');
 const extensions=['mp4','m4v','mov','webm','ogv','ogg','mp3','flac','wav','aac','mkv','avi','wmv','flv','m4a','wma','mpeg','mpg','m2v','mts','m2ts','ts','vob','3gp','3g2','asf','divx','f4v','opus','aiff','aif','ape','ac3','dts','amr','alac','mka','mp2','oga','weba'];
 class OfflineEngine{
- constructor({binary,cache,onProgress=()=>{},mf=false}){this.binary=binary;this.cache=cache;this.onProgress=onProgress;this.job=null;this.serial=0;this.side=new Map();this.sideSerial=0;this.mf=mf;}
+ constructor({binary,cache,onProgress=()=>{},mf=false,mfForce=false}){this.binary=binary;this.cache=cache;this.onProgress=onProgress;this.job=null;this.serial=0;this.side=new Map();this.sideSerial=0;this.mf=mf;this.mfForce=mfForce;}
  cancel(){this.serial++;if(this.job){this.job.kill();this.job=null;}}
  async prepare(input,force=false,audioIdx=0,opts=null){
   audioIdx=Math.max(0,Math.min(31,parseInt(audioIdx,10)||0));
@@ -39,6 +39,9 @@ class OfflineEngine{
   const nativeAudio=!audio||['aac','mp3','flac','opus','vorbis','pcm_s16le','pcm_s24le','pcm_f32le','mp2'].includes(audio);
   // mkv is demuxed natively by Chromium, but it is only played directly after the probe says its codecs are native too (an AC3 or DTS track would play silent).
   const directOk=nativeContainer||path.extname(input).slice(1).toLowerCase()==='mkv';
+  // The harness runs this tree on a stock Electron that can decode H.264 itself, so it asks for
+  // the Windows path explicitly; a shipped edition only reaches it for files it cannot play.
+  if(this.mfForce&&!force){this.onProgress({state:'idle'});return {url:pathToFileURL(input).href,converted:false,needsMf:true};}
   if(!force&&!audioIdx&&directOk&&nativeVideo&&nativeAudio&&!needsEncode){this.onProgress({state:'idle'});return {url:pathToFileURL(input).href,converted:false};}
   // Windows-decoder edition: this build carries no H.264/AAC decoder of its own, so a file it
   // cannot play is handed to Windows' decoders instead of being converted.
