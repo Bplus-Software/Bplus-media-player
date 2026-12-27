@@ -25,6 +25,10 @@ app.once('browser-window-created', (_e, win) => {
       const wiring = await j(`({ mf: !!(window.bplus && window.bplus.mf), sink: !!window.MF_SINK })`);
       assert.deepEqual(wiring, { mf: true, sink: true }, 'bridge and sink are present in the app');
 
+      // Ask the app's own engine what it would do with this file, so a wrong decision is visible
+      // instead of only showing up as the wrong picture path.
+      const prepared = await j(`window.bplus.prepareMedia(${JSON.stringify(fixture)}, false, null, null)`);
+      console.log('prepare', JSON.stringify(prepared));
       const entry = { path: fixture, url: pathToFileURL(fixture).href, name: 'film.mp4' };
       await j(`(() => { window.bplusPrefs.autoplay = true; playlist.push(${JSON.stringify(entry)}); return playAt(0, true).then(() => true); })()`);
       const ready = await wait(() => j('player.videoWidth > 0 && player.readyState >= 2'));
