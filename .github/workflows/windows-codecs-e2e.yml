@@ -51,6 +51,7 @@ jobs:
       - name: The edition opens the sink itself
         env:
           FIXTURE: ${{ github.workspace }}\tests\fixtures\synthetic-8s-h264-aac.mp4
+          BPLUS_MF_FORCE: '1'
         run: |
           New-Item -ItemType Directory -Force edition\native | Out-Null
           Copy-Item native\mfstream.exe edition\native\mfstream.exe

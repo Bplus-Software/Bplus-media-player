@@ -291,7 +291,9 @@ let engine, imgsubs;
 app.whenReady().then(()=>{
  const binary=getDecoderBinary();
  const cache=path.join(app.getPath('temp'),'Bplus-offline-'+require('os').userInfo().username.replace(/[^a-z0-9]/gi,'_'));
- engine=new OfflineEngine({binary,cache,onProgress:info=>send('media:preparation',info),mf:MF_EDITION});
+ // BPLUS_MF_FORCE lets the Windows harness take the same path with a file this build could in
+ // fact decode, so the switch itself is what gets exercised. It is never set in a shipped app.
+ engine=new OfflineEngine({binary,cache,onProgress:info=>send('media:preparation',info),mf:MF_EDITION||process.env.BPLUS_MF_FORCE==='1'});
  // Converted files are session-only. Originals are never modified.
  engine.clear();
  imgsubs=new ImageSubs({binary,cache});
