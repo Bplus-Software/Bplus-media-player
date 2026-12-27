@@ -1,0 +1,51 @@
+name: windows-codecs-probe
+
+# Probe only: proves what a stock windows-latest runner can decode through Media Foundation.
+# No installer, no release, no tag, no secrets, synthetic fixture only.
+on:
+  push:
+    branches: [test/windows-codecs]
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        uses: ilammy/msvc-dev-cmd@v1
+      - name: Build probe and bridge skeleton
+        run: |
+          cl /nologo /EHsc /std:c++17 /W3 probe.cpp /link mfplat.lib mfreadwrite.lib mfuuid.lib ole32.lib
+          cl /nologo /EHsc /std:c++17 /W3 mfdecode.cpp /link mfplat.lib mfreadwrite.lib mfuuid.lib ole32.lib
+      - name: Fixture
+        run: Get-Item fixtures\synthetic-8s-h264-aac.mp4 | Select-Object Name,Length | Format-List
+      - name: Probe
+        run: .\probe.exe fixtures\synthetic-8s-h264-aac.mp4 | Tee-Object -FilePath probe-output.txt
+      - name: Decode bridge smoke (framing, seek)
+        run: |
+          .\mfdecode.exe fixtures\synthetic-8s-h264-aac.mp4 frames.bin --seek-ms 2000 --max-frames 40 2> mfdecode.log
+          Get-Content mfdecode.log
+          $b = [IO.File]::ReadAllBytes("frames.bin")
+          "frames.bin bytes: $($b.Length)" | Tee-Object -Append mfdecode.log
+          $i = 0; $frames = 0; $audio = 0; $firstPts = -1
+          while ($i -lt $b.Length - 4) {
+            if ($b[$i] -ne 0x42) { "bad magic at $i" | Tee-Object -Append mfdecode.log; break }
+            $tag = [char]$b[$i+1]
+            if ($tag -eq 'P') { $pts = [BitConverter]::ToUInt32($b, $i+2); if ($firstPts -lt 0) { $firstPts = $pts }; $len = [BitConverter]::ToUInt32($b, $i+16); $i += 20 + $len; $frames++ }
+            elseif ($tag -eq 'A') { $len = [BitConverter]::ToUInt32($b, $i+6); $i += 14 + $len; $audio++ }
+            elseif ($tag -eq 'E') { $i += 14; break }
+            else { "unknown tag $tag at $i" | Tee-Object -Append mfdecode.log; break }
+          }
+          "parsed frames=$frames audio=$audio first_pts_ms=$firstPts" | Tee-Object -Append mfdecode.log
+          if ($frames -lt 10) { throw "expected at least 10 frames after a seek, got $frames" }
+          if ($firstPts -lt 1900) { throw "first frame after seeking to 2000ms has pts $firstPts" }
+      - name: Upload log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: probe-output
+          path: |
+            probe-output.txt
+            mfdecode.log
