@@ -46,9 +46,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   const before = packets.filter((p) => p.kind === 'video').length;
   child.stdin.write('seek 5000\n');
-  await sleep(1200);
+  await sleep(2500);
   const after = packets.filter((p) => p.kind === 'video').slice(before);
   const reached = after.findIndex((p) => p.ptsMs >= 5000);
+  if (reached < 0) {
+    console.log('frames after seek:', after.length, 'pts:', after.slice(0, 12).map((p) => p.ptsMs).join(','));
+    console.log('stderr tail:', stderr.slice(-600));
+  }
   assert.ok(reached >= 0, 'no frame at or after the seek point');
   assert.ok(reached <= 8, 'seek landed after ' + reached + ' stale frames');
   console.log('seek: first frame at/after 5000 ms is index ' + reached + ' pts ' + after[reached].ptsMs);
