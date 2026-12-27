@@ -71,7 +71,7 @@ app.whenReady().then(async () => {
     assert.ok(cmp.ok / cmp.total >= 0.75, 'painted picture matches the source in ' + cmp.ok + '/' + cmp.total + ' cells');
     const shot = await win.webContents.capturePage();
     fs.writeFileSync(path.join(__dirname, 'out-e2e.png'), shot.toPNG());
-    const seek = await j(`(async () => { const { player, sink } = window.__t; player.currentTime = 6.0;
+    const seek = await j(`(async () => { const { player, sink } = window.__t; player.play(); player.currentTime = 6.0;
       await new Promise(r => setTimeout(r, 1200));
       return { t: +player.currentTime.toFixed(2), painted: sink.painted }; })()`);
     console.log('seek', JSON.stringify(seek));
