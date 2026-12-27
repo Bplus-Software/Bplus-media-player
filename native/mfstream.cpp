@@ -1,0 +1,231 @@
+// B+ Media Player (Windows edition): decode bridge on Windows' own decoders.
+//
+// mfstream.exe <file> [--start-ms N] [--no-audio]
+//
+// Decodes with Media Foundation (H.264 and AAC come from Windows, nothing is bundled) and
+// writes framed packets on stdout. Text commands arrive on stdin: play, pause, seek <ms>,
+// rate <x>, quit. A slow reader back-pressures the decoder through the pipe.
+//
+// Framing, little endian:
+//   header: u16 magic 'MF' (0x464d) | u8 kind | u8 version(1)
+//   INFO  (1): u32 jsonLen | utf8 {"durationMs":..,"width":..,"height":..,"fps":..,"audio":{..}|null}
+//   VIDEO (2): u32 ptsMs | u16 w | u16 h | u8 format(1=NV12) | u32 len | payload
+//   AUDIO (3): u32 ptsMs | u16 rate | u16 channels | u16 bits | u32 len | payload
+//   END   (4): u32 frames | u32 audioPackets | u32 elapsedMs
+//   ERROR (5): u32 len | utf8 message
+#include <windows.h>
+#include <mfapi.h>
+#include <mfidl.h>
+#include <mfreadwrite.h>
+#include <stdio.h>
+#include <stdarg.h>
+#include <string>
+#include <deque>
+
+#pragma comment(lib, "mfplat.lib")
+#pragma comment(lib, "mfreadwrite.lib")
+#pragma comment(lib, "mfuuid.lib")
+#pragma comment(lib, "ole32.lib")
+
+static HANDLE g_in = nullptr;
+
+static void logj(const char* fmt, ...) {
+  va_list a; va_start(a, fmt);
+  vfprintf(stderr, fmt, a);
+  va_end(a);
+  fputc('\n', stderr); fflush(stderr);
+}
+
+static bool writeAll(const void* p, size_t n) {
+  const unsigned char* b = (const unsigned char*)p;
+  while (n) {
+    DWORD wrote = 0;
+    if (!WriteFile(GetStdHandle(STD_OUTPUT_HANDLE), b, (DWORD)n, &wrote, nullptr) || wrote == 0) return false;
+    b += wrote; n -= wrote;
+  }
+  return true;
+}
+static void w8(unsigned char v) { writeAll(&v, 1); }
+static void w16(unsigned short v) { unsigned char b[2] = { (unsigned char)(v & 0xff), (unsigned char)(v >> 8) }; writeAll(b, 2); }
+static void w32(unsigned int v) { unsigned char b[4]; for (int i = 0; i < 4; ++i) b[i] = (unsigned char)((v >> (8 * i)) & 0xff); writeAll(b, 4); }
+static void header(unsigned char kind) { w16(0x464d); w8(kind); w8(1); }
+
+static void sendInfo(const std::string& json) { header(1); w32((unsigned int)json.size()); writeAll(json.data(), json.size()); }
+static void sendVideo(unsigned int pts, unsigned short w, unsigned short h, const unsigned char* d, unsigned int len) {
+  header(2); w32(pts); w16(w); w16(h); w8(1); w32(len); writeAll(d, len);
+}
+static void sendAudio(unsigned int pts, unsigned short rate, unsigned short ch, unsigned short bits, const unsigned char* d, unsigned int len) {
+  header(3); w32(pts); w16(rate); w16(ch); w16(bits); w32(len); writeAll(d, len);
+}
+static void sendEnd(unsigned int frames, unsigned int audioPackets, unsigned int elapsed) { header(4); w32(frames); w32(audioPackets); w32(elapsed); }
+static void sendError(const std::string& m) { header(5); w32((unsigned int)m.size()); writeAll(m.data(), m.size()); }
+
+static unsigned int ms(LONGLONG t) { return t < 0 ? 0u : (unsigned int)(t / 10000); }
+
+static std::deque<std::string> pollCommands() {
+  std::deque<std::string> out;
+  DWORD avail = 0;
+  if (!PeekNamedPipe(g_in, nullptr, 0, nullptr, &avail, nullptr) || avail == 0) return out;
+  static std::string buf;
+  char tmp[4096];
+  DWORD got = 0;
+  DWORD want = avail < sizeof(tmp) ? avail : (DWORD)sizeof(tmp);
+  if (!ReadFile(g_in, tmp, want, &got, nullptr) || !got) return out;
+  buf.append(tmp, got);
+  size_t nl;
+  while ((nl = buf.find('\n')) != std::string::npos) {
+    out.push_back(buf.substr(0, nl));
+    buf.erase(0, nl + 1);
+  }
+  return out;
+}
+
+int main(int argc, char** argv) {
+  if (argc < 2) { fprintf(stderr, "usage: mfstream.exe <file> [--start-ms N] [--no-audio]\n"); return 2; }
+  std::string path = argv[1];
+  int startMs = 0; bool wantAudio = true;
+  for (int i = 2; i < argc; ++i) {
+    std::string a = argv[i];
+    if (a == "--start-ms" && i + 1 < argc) startMs = atoi(argv[++i]);
+    else if (a == "--no-audio") wantAudio = false;
+  }
+  g_in = GetStdHandle(STD_INPUT_HANDLE);
+
+  if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) { sendError("com"); return 1; }
+  if (FAILED(MFStartup(MF_VERSION, MFSTARTUP_FULL))) { sendError("mfstartup"); return 1; }
+
+  std::wstring wpath(path.begin(), path.end());
+  IMFSourceReader* reader = nullptr;
+  HRESULT hr = MFCreateSourceReaderFromURL(wpath.c_str(), nullptr, &reader);
+  if (FAILED(hr) || !reader) { sendError("open 0x" + std::to_string((unsigned long)hr)); return 1; }
+
+  PROPVARIANT var; PropVariantInit(&var);
+  LONGLONG dur100 = 0;
+  if (SUCCEEDED(reader->GetPresentationAttribute((DWORD)MF_SOURCE_READER_MEDIASOURCE, MF_PD_DURATION, &var))) dur100 = var.uhVal.QuadPart;
+  PropVariantClear(&var);
+
+  unsigned short vw = 0, vh = 0; bool haveVideo = false;
+  {
+    IMFMediaType* t = nullptr; MFCreateMediaType(&t);
+    t->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video);
+    t->SetGUID(MF_MT_SUBTYPE, MFVideoFormat_NV12);
+    if (SUCCEEDED(reader->SetCurrentMediaType((DWORD)MF_SOURCE_READER_FIRST_VIDEO_STREAM, nullptr, t))) {
+      IMFMediaType* cur = nullptr;
+      if (SUCCEEDED(reader->GetCurrentMediaType((DWORD)MF_SOURCE_READER_FIRST_VIDEO_STREAM, &cur)) && cur) {
+        UINT32 w = 0, h = 0;
+        MFGetAttributeSize(cur, MF_MT_FRAME_SIZE, &w, &h);
+        vw = (unsigned short)w; vh = (unsigned short)h; haveVideo = w && h;
+        cur->Release();
+      }
+    }
+    t->Release();
+  }
+
+  bool haveAudio = false; unsigned short arate = 0, ach = 0, abits = 16;
+  if (wantAudio) {
+    IMFMediaType* t = nullptr; MFCreateMediaType(&t);
+    t->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Audio);
+    t->SetGUID(MF_MT_SUBTYPE, MFAudioFormat_PCM);
+    t->SetUINT32(MF_MT_AUDIO_BITS_PER_SAMPLE, 16);
+    if (SUCCEEDED(reader->SetCurrentMediaType((DWORD)MF_SOURCE_READER_FIRST_AUDIO_STREAM, nullptr, t))) {
+      IMFMediaType* cur = nullptr;
+      if (SUCCEEDED(reader->GetCurrentMediaType((DWORD)MF_SOURCE_READER_FIRST_AUDIO_STREAM, &cur)) && cur) {
+        UINT32 r = 0, c = 0, b = 16;
+        cur->GetUINT32(MF_MT_AUDIO_SAMPLES_PER_SECOND, &r);
+        cur->GetUINT32(MF_MT_AUDIO_NUM_CHANNELS, &c);
+        cur->GetUINT32(MF_MT_AUDIO_BITS_PER_SAMPLE, &b);
+        arate = (unsigned short)r; ach = (unsigned short)c; abits = (unsigned short)b;
+        haveAudio = r && c;
+        cur->Release();
+      }
+    }
+    t->Release();
+  }
+  if (!haveVideo && !haveAudio) { sendError("no readable stream"); return 1; }
+
+  if (startMs > 0) {
+    PROPVARIANT pos; PropVariantInit(&pos);
+    pos.vt = VT_I8; pos.hVal.QuadPart = (LONGLONG)startMs * 10000;
+    reader->SetCurrentPosition(GUID_NULL, pos);
+    PropVariantClear(&pos);
+  }
+
+  char info[512];
+  if (haveAudio) _snprintf_s(info, sizeof(info), _TRUNCATE,
+    "{\"durationMs\":%u,\"width\":%u,\"height\":%u,\"fps\":0,\"audio\":{\"rate\":%u,\"channels\":%u,\"bits\":%u}}",
+    ms(dur100), vw, vh, arate, ach, abits);
+  else _snprintf_s(info, sizeof(info), _TRUNCATE,
+    "{\"durationMs\":%u,\"width\":%u,\"height\":%u,\"fps\":0,\"audio\":null}", ms(dur100), vw, vh);
+  sendInfo(info);
+  logj("{\"info\":%s}", info);
+
+  LARGE_INTEGER t0, freq; QueryPerformanceCounter(&t0); QueryPerformanceFrequency(&freq);
+  unsigned int frames = 0, audioPackets = 0;
+  bool paused = false, done = false;
+
+  while (!done) {
+    for (const std::string& cmd : pollCommands()) {
+      if (cmd == "pause") paused = true;
+      else if (cmd == "play") paused = false;
+      else if (cmd.rfind("seek ", 0) == 0) {
+        PROPVARIANT pos; PropVariantInit(&pos);
+        pos.vt = VT_I8; pos.hVal.QuadPart = (LONGLONG)atoll(cmd.c_str() + 5) * 10000;
+        reader->SetCurrentPosition(GUID_NULL, pos);
+        PropVariantClear(&pos);
+        paused = false;
+      } else if (cmd == "quit") {
+        LARGE_INTEGER t1; QueryPerformanceCounter(&t1);
+        sendEnd(frames, audioPackets, (unsigned int)((t1.QuadPart - t0.QuadPart) * 1000 / freq.QuadPart));
+        return 0;
+      }
+    }
+    if (paused) { Sleep(15); continue; }
+
+    if (haveVideo) {
+      DWORD flags = 0; LONGLONG ts = 0; IMFSample* sample = nullptr;
+      HRESULT r = reader->ReadSample((DWORD)MF_SOURCE_READER_FIRST_VIDEO_STREAM, 0, nullptr, &flags, &ts, &sample);
+      if (SUCCEEDED(r) && (flags & MF_SOURCE_READERF_ENDOFSTREAM)) done = true;
+      if (SUCCEEDED(r) && sample) {
+        IMFMediaBuffer* buf = nullptr;
+        if (SUCCEEDED(sample->ConvertToContiguousBuffer(&buf)) && buf) {
+          BYTE* p = nullptr; DWORD len = 0;
+          if (SUCCEEDED(buf->Lock(&p, nullptr, &len)) && p) {
+            sendVideo(ms(ts), vw, vh, p, len);
+            frames++;
+            buf->Unlock();
+          }
+          buf->Release();
+        }
+        sample->Release();
+      }
+    }
+
+    if (haveAudio && !done) {
+      DWORD flags = 0; LONGLONG ts = 0; IMFSample* sample = nullptr;
+      HRESULT r = reader->ReadSample((DWORD)MF_SOURCE_READER_FIRST_AUDIO_STREAM, 0, nullptr, &flags, &ts, &sample);
+      if (SUCCEEDED(r) && (flags & MF_SOURCE_READERF_ENDOFSTREAM)) done = true;
+      if (SUCCEEDED(r) && sample) {
+        IMFMediaBuffer* buf = nullptr;
+        if (SUCCEEDED(sample->ConvertToContiguousBuffer(&buf)) && buf) {
+          BYTE* p = nullptr; DWORD len = 0;
+          if (SUCCEEDED(buf->Lock(&p, nullptr, &len)) && p) {
+            sendAudio(ms(ts), arate, ach, abits, p, len);
+            audioPackets++;
+            buf->Unlock();
+          }
+          buf->Release();
+        }
+        sample->Release();
+      }
+    }
+  }
+
+  LARGE_INTEGER t1; QueryPerformanceCounter(&t1);
+  unsigned int elapsed = (unsigned int)((t1.QuadPart - t0.QuadPart) * 1000 / freq.QuadPart);
+  sendEnd(frames, audioPackets, elapsed);
+  logj("{\"end\":{\"frames\":%u,\"audioPackets\":%u,\"elapsedMs\":%u}}", frames, audioPackets, elapsed);
+  reader->Release();
+  MFShutdown();
+  CoUninitialize();
+  return 0;
+}

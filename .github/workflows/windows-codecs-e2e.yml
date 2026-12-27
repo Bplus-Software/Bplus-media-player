@@ -1,0 +1,50 @@
+name: Windows decoders end to end (test branch only)
+
+# Test branch only: builds the Media Foundation bridge, proves its protocol, then plays the
+# synthetic fixture through the real decode path into the Electron renderer. No release, no
+# tag, no installer, no secrets.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['test/windows-codecs-e2e']
+
+jobs:
+  decode-to-renderer:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build mfstream.exe (MSVC)
+        run: |
+          cmake -S native -B native/build -G "Visual Studio 17 2022" -A x64
+          cmake --build native/build --config Release
+          dir native\build\Release
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Electron for the renderer half
+        run: npm install --no-audit --no-fund --no-save electron@33.4.11
+
+      - name: Unit tests for the packet bridge
+        run: node --test tests/mf-bridge.test.cjs
+
+      - name: Protocol, frames, audio and seek from the real decoder
+        run: node tests/verify-mfstream.cjs native/build/Release/mfstream.exe tests/fixtures/synthetic-8s-h264-aac.mp4
+
+      - name: Decode to renderer, end to end
+        env:
+          MFSTREAM: ${{ github.workspace }}\native\build\Release\mfstream.exe
+          FIXTURE: ${{ github.workspace }}\tests\fixtures\synthetic-8s-h264-aac.mp4
+        run: npx electron tests/mf-e2e.ui.cjs
+
+      - name: Collect the frame the renderer painted
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-codecs-e2e
+          path: |
+            tests/out-e2e.png
+          if-no-files-found: warn
