@@ -310,7 +310,12 @@ ipcMain.handle('mf:open', async (_e, file) => {
   if (!MF_EDITION) throw new Error('MF_EDITION_OFF');
   if (typeof file !== 'string' || !path.isAbsolute(file)) throw new Error('BAD_PATH');
   if (!mfBridge) mfBridge = new MfBridge({binary: mfBinaryPath(), send: p => { if (win && !win.isDestroyed()) win.webContents.send('mf:packet', p); }, onLog: line => { try { require('fs').appendFileSync(path.join(app.getPath('userData'), 'mf.log'), line + '\n'); } catch (e) {} }});
-  return mfBridge.open({file, startMs: 0});
+  try {
+    return await mfBridge.open({file, startMs: 0});
+  } catch (e) {
+    console.log('mf:open failed', JSON.stringify({binary: mfBinaryPath(), exists: fs.existsSync(mfBinaryPath()), file, error: String(e && e.message), stderr: (mfBridge.lastStderr || '').slice(-800)}));
+    throw e;
+  }
 });
 ipcMain.on('mf:cmd', (_e, line) => {
   if (!mfBridge || typeof line !== 'string') return;

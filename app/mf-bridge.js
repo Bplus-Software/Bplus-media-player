@@ -107,7 +107,7 @@ class MfBridge {
         }
       });
       let err = '';
-      child.stderr.on('data', (b) => { const s = b.toString(); err = (err + s).slice(-8192); for (const line of s.split('\n')) if (line.trim()) this.onLog(line.trim()); });
+      child.stderr.on('data', (b) => { const s = b.toString(); err = (err + s).slice(-8192); this.lastStderr = err; for (const line of s.split('\n')) if (line.trim()) this.onLog(line.trim()); });
       child.once('close', (code) => {
         if (this.pending) { const { reject: rj } = this.pending; this.pending = null; settled = true; rj(new Error('MF_HELPER_EXIT_' + code)); return; }
         this.send({ kind: 'closed', code });

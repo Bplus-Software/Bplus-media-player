@@ -279,7 +279,7 @@ async function playAt(i, forcePlay=false, noPlay=false) {
    try{result=await window.bplus.prepareMedia(item.path,false,aIdx,{sidecar:!!window.BPLUS_SC&&window.bplusPrefs?.instantAudio!==false});}
    catch(engineError){if(serial!==playbackSerial)return;if(!String(engineError).includes('ENGINE_MISSING'))throw engineError;result={url:item.url,converted:false,engineOffline:true};}
    if(serial!==playbackSerial)return;
-   try{await loadPrepared(result)}catch(error){if(serial!==playbackSerial)return;if(result.converted)throw error;try{result=await window.bplus.prepareMedia(item.path,true,aIdx)}catch(engineError){if(result.engineOffline)throw error;throw engineError}await loadPrepared(result);}
+   try{await loadPrepared(result)}catch(error){if(serial!==playbackSerial)return;if(result.needsMf)throw error;if(result.converted)throw error;try{result=await window.bplus.prepareMedia(item.path,true,aIdx)}catch(engineError){if(result.engineOffline)throw error;throw engineError}await loadPrepared(result);}
    if(serial!==playbackSerial)return;
    const sub=window.bplusPrefs?.autoSub===false?null:await window.bplus.autoSubtitle(item.path,window.bplusPrefs?.subEnc||'auto');
    if(serial!==playbackSerial)return;
