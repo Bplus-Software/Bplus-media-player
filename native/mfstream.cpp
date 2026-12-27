@@ -186,6 +186,7 @@ int main(int argc, char** argv) {
     if (haveVideo) {
       DWORD flags = 0; LONGLONG ts = 0; IMFSample* sample = nullptr;
       HRESULT r = reader->ReadSample((DWORD)MF_SOURCE_READER_FIRST_VIDEO_STREAM, 0, nullptr, &flags, &ts, &sample);
+      if (frames < 3) logj("{\"vread\":\"0x%08lx\",\"flags\":%lu,\"ts\":%lld,\"sample\":%d,\"len\":%u}", (unsigned long)r, (unsigned long)flags, (long long)ts, sample ? 1 : 0, (unsigned int)len);
       if (SUCCEEDED(r) && (flags & MF_SOURCE_READERF_ENDOFSTREAM)) done = true;
       if (SUCCEEDED(r) && sample) {
         IMFMediaBuffer* buf = nullptr;
@@ -223,6 +224,7 @@ int main(int argc, char** argv) {
     if (haveAudio && !done) {
       DWORD flags = 0; LONGLONG ts = 0; IMFSample* sample = nullptr;
       HRESULT r = reader->ReadSample((DWORD)MF_SOURCE_READER_FIRST_AUDIO_STREAM, 0, nullptr, &flags, &ts, &sample);
+      if (audioPackets < 3) logj("{\"aread\":\"0x%08lx\",\"flags\":%lu,\"ts\":%lld,\"sample\":%d}", (unsigned long)r, (unsigned long)flags, (long long)ts, sample ? 1 : 0);
       if (SUCCEEDED(r) && (flags & MF_SOURCE_READERF_ENDOFSTREAM)) done = true;
       if (SUCCEEDED(r) && sample) {
         IMFMediaBuffer* buf = nullptr;

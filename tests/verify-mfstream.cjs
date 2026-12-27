@@ -28,6 +28,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   await sleep(1500);
   const first = packets.filter((p) => p.kind === 'video');
+  if (first.length < 20) {
+    console.log('stderr:', stderr.slice(-1500));
+    console.log('packets:', packets.map((p) => p.kind).slice(0, 20).join(','), 'exitCode', child.exitCode);
+  }
   assert.ok(first.length >= 20, 'frames arrived, got ' + first.length);
   assert.equal(first[0].width, 640);
   assert.equal(first[0].height, 360);
