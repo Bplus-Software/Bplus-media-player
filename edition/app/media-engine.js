@@ -18,6 +18,8 @@ class OfflineEngine{
   // Fast path: containers Chromium demuxes natively play immediately; a decode
   // failure in the renderer re-invokes prepare with force for probe + convert.
   const nativeContainer=['mp4','m4v','mov','webm','ogv','ogg','mp3','flac','wav','aac','m4a','opus','oga','weba'].includes(path.extname(input).slice(1).toLowerCase());
+  // The harness asks for the Windows path before this fast path can claim the file.
+  if(this.mfForce&&!force&&!audioIdx){this.onProgress({state:'idle'});return {url:pathToFileURL(input).href,converted:false,needsMf:true};}
   if(!force&&!audioIdx&&nativeContainer){this.onProgress({state:'idle'});return {url:pathToFileURL(input).href,converted:false};}
   // Read stream headers only, then choose native playback or local conversion.
   this.onProgress({state:'probing',name:path.basename(input),seconds:0});
