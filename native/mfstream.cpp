@@ -54,7 +54,8 @@ static void header(unsigned char kind) { w16(0x464d); w8(kind); w8(1); }
 
 static void sendInfo(const std::string& json) { header(1); w32((unsigned int)json.size()); writeAll(json.data(), json.size()); }
 static void sendVideo(unsigned int pts, unsigned short w, unsigned short h, const unsigned char* d, unsigned int len) {
-  header(2); w32(pts); w16(w); w16(h); w8(1); w32(len); writeAll(d, len);
+  // 18-byte header: magic/kind/version(4) | pts(4) | w(2) | h(2) | format(1) | pad(1) | len(4)
+  header(2); w32(pts); w16(w); w16(h); w8(1); w8(0); w32(len); writeAll(d, len);
 }
 static void sendAudio(unsigned int pts, unsigned short rate, unsigned short ch, unsigned short bits, const unsigned char* d, unsigned int len) {
   header(3); w32(pts); w16(rate); w16(ch); w16(bits); w32(len); writeAll(d, len);
