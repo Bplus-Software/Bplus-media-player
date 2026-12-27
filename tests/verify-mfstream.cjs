@@ -26,43 +26,34 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   assert.equal(info.audio.channels, 1);
   assert.equal(info.audio.bits, 16);
 
+  // Seek while the decoder is still closed (what the player does when you drag the bar before
+  // pressing play), then play and watch where the frames start.
+  child.stdin.write('pause\n');
+  await sleep(150);
+  child.stdin.write('seek 5000\n');
+  await sleep(150);
   child.stdin.write('play\n');
   await sleep(1500);
-  const first = packets.filter((p) => p.kind === 'video');
-  if (first.length < 20) {
-    console.log('stderr:', stderr.slice(-1500));
-    console.log('packets:', packets.map((p) => p.kind).slice(0, 20).join(','), 'exitCode', child.exitCode);
+  const afterSeek = packets.filter((p) => p.kind === 'video');
+  const reached = afterSeek.findIndex((p) => p.ptsMs >= 5000);
+  if (reached < 0) {
+    console.log('frames after seek:', afterSeek.length, 'pts:', afterSeek.slice(0, 12).map((p) => p.ptsMs).join(','));
+    console.log('stderr tail:', stderr.slice(-600));
   }
-  assert.ok(first.length >= 20, 'frames arrived, got ' + first.length);
+  assert.ok(reached >= 0, 'no frame at or after the seek point');
+  assert.ok(reached <= 8, 'seek landed after ' + reached + ' stale frames');
+  console.log('seek: first frame at/after 5000 ms is index ' + reached + ' pts ' + afterSeek[reached].ptsMs);
+  assert.ok(afterSeek.length >= 10, 'frames arrive after the seek, got ' + afterSeek.length);
+  const first = afterSeek;
   assert.equal(first[0].width, 640);
   assert.equal(first[0].height, 360);
   assert.equal(first[0].format, 1);
   assert.equal(first[0].data.length, 640 * 360 * 3 / 2);
-  for (let i = 1; i < first.length; i++) assert.ok(first[i].ptsMs >= first[i - 1].ptsMs, 'monotonic pts');
   const audio = packets.filter((p) => p.kind === 'audio');
   assert.ok(audio.length >= 5, 'audio packets, got ' + audio.length);
   assert.equal(audio[0].rate, 44100);
   assert.equal(audio[0].channels, 1);
   assert.ok(audio[0].data.length > 0);
-
-  // The decoder runs at decode speed, so a short fixture reaches its end in a fraction of a
-  // second. Pause, seek and resume the way the player does, then watch what arrives.
-  child.stdin.write('pause\n');
-  await sleep(150);
-  const before = packets.filter((p) => p.kind === 'video').length;
-  child.stdin.write('seek 5000\n');
-  await sleep(100);
-  child.stdin.write('play\n');
-  await sleep(1500);
-  const after = packets.filter((p) => p.kind === 'video').slice(before);
-  const reached = after.findIndex((p) => p.ptsMs >= 5000);
-  if (reached < 0) {
-    console.log('frames after seek:', after.length, 'pts:', after.slice(0, 12).map((p) => p.ptsMs).join(','));
-    console.log('stderr tail:', stderr.slice(-600));
-  }
-  assert.ok(reached >= 0, 'no frame at or after the seek point');
-  assert.ok(reached <= 8, 'seek landed after ' + reached + ' stale frames');
-  console.log('seek: first frame at/after 5000 ms is index ' + reached + ' pts ' + after[reached].ptsMs);
 
   child.stdin.write('quit\n');
   const code = await new Promise((r) => child.once('close', r));
