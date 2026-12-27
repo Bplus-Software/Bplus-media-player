@@ -44,9 +44,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   assert.equal(audio[0].channels, 1);
   assert.ok(audio[0].data.length > 0);
 
+  // The decoder runs at decode speed, so a short fixture reaches its end in a fraction of a
+  // second. Pause, seek and resume the way the player does, then watch what arrives.
+  child.stdin.write('pause\n');
+  await sleep(150);
   const before = packets.filter((p) => p.kind === 'video').length;
   child.stdin.write('seek 5000\n');
-  await sleep(2500);
+  await sleep(100);
+  child.stdin.write('play\n');
+  await sleep(1500);
   const after = packets.filter((p) => p.kind === 'video').slice(before);
   const reached = after.findIndex((p) => p.ptsMs >= 5000);
   if (reached < 0) {
