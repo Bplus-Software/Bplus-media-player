@@ -37,8 +37,8 @@ jobs:
           while ($i -lt $b.Length - 4) {
             if ($b[$i] -ne 0x42) { "bad magic at $i" | Tee-Object -Append mfdecode.log; break }
             $tag = [char]$b[$i+1]
-            if ($tag -eq 'P') { $pts = [BitConverter]::ToUInt32($b, $i+2); if ($firstPts -lt 0) { $firstPts = $pts }; $len = [BitConverter]::ToUInt32($b, $i+16); $i += 20 + $len; $frames++ }
-            elseif ($tag -eq 'A') { $len = [BitConverter]::ToUInt32($b, $i+6); $i += 14 + $len; $audio++ }
+            if ($tag -eq 'P') { $pts = [BitConverter]::ToUInt32($b, $i+2); if ($firstPts -lt 0) { $firstPts = $pts }; $len = [BitConverter]::ToUInt32($b, $i+15); $i += 19 + $len; $frames++ }
+            elseif ($tag -eq 'A') { $len = [BitConverter]::ToUInt32($b, $i+6); $i += 18 + $len; $audio++ }
             elseif ($tag -eq 'E') { $i += 14; break }
             else { "unknown tag $tag at $i" | Tee-Object -Append mfdecode.log; break }
           }
