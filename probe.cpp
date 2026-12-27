@@ -139,14 +139,13 @@ int main(int argc, char** argv) {
   at->Release();
   PROPVARIANT start{}; start.vt = VT_I8; start.hVal.QuadPart = 0;
   reader->SetCurrentPosition(GUID_NULL, start);
-  long long bytes = 0; int packets = 0; DWORD rate = 0, ch = 0;
+  long long bytes = 0; int packets = 0; UINT32 rate = 0, ch = 0;
   for (int guard = 0; guard < 200000; ++guard) {
     DWORD flags = 0; LONGLONG ts = 0; IMFSample* s = nullptr;
     HRESULT r = reader->ReadSample((DWORD)MF_SOURCE_READER_FIRST_AUDIO_STREAM, 0, nullptr, &flags, &ts, &s);
     if (FAILED(r)) { printf("{\"audio_read_hr\":\"0x%08lx\"}\n", (unsigned long)r); break; }
     if (flags & MF_SOURCE_READERF_ENDOFSTREAM) break;
     if (s) {
-      DWORD len = 0; if (SUCCEEDED(s->ConvertToContiguousBuffer(nullptr))) {}
       IMFMediaBuffer* buf = nullptr;
       if (SUCCEEDED(s->GetBufferByIndex(0, &buf)) && buf) { BYTE* p = nullptr; DWORD cb = 0; if (SUCCEEDED(buf->Lock(&p, nullptr, &cb))) { bytes += cb; buf->Unlock(); } buf->Release(); }
       if (!packets) {
@@ -158,7 +157,7 @@ int main(int argc, char** argv) {
       ++packets; s->Release();
     }
   }
-  printf("{\"audio_packets\":%d,\"audio_pcm_bytes\":%lld,\"audio_rate\":%lu,\"audio_channels\":%lu}\n", packets, bytes, (unsigned long)rate, (unsigned long)ch);
+  printf("{\"audio_packets\":%d,\"audio_pcm_bytes\":%lld,\"audio_rate\":%u,\"audio_channels\":%u}\n", packets, bytes, rate, ch);
   if (rate && ch) printf("{\"audio_seconds\":%.3f}\n", (double)bytes / (double)(rate * ch * 2));
 
   reader->Release();
