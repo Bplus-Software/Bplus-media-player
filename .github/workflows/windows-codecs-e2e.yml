@@ -54,6 +54,17 @@ jobs:
           FIXTURE: ${{ github.workspace }}\tests\fixtures\long-150s-h264-aac.mp4
         run: npx electron tests/mf-longrun.ui.cjs
 
+      - name: What the build does with MKV, TS, AC3, DTS and HEVC
+        env:
+          MFSTREAM: ${{ github.workspace }}\native\mfstream.exe
+        run: npx electron tests/mf-codecs.ui.cjs
+
+      - name: A two-hour film, thirty seconds of playback and five deep seeks
+        env:
+          MFSTREAM: ${{ github.workspace }}\native\mfstream.exe
+          FIXTURE: ${{ github.workspace }}\tests\fixtures\full-2h.mp4
+        run: npx electron tests/mf-fullfilm.ui.cjs
+
       - name: The edition opens the sink itself
         env:
           FIXTURE: ${{ github.workspace }}\tests\fixtures\synthetic-8s-h264-aac.mp4
