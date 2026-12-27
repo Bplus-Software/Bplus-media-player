@@ -15,11 +15,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build mfstream.exe (MSVC)
+      - name: Toolchain
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Build mfstream.exe
+        shell: cmd
         run: |
-          cmake -S native -B native/build -G "Visual Studio 17 2022" -A x64
-          cmake --build native/build --config Release
-          dir native\build\Release
+          cd native
+          cl /nologo /EHsc /std:c++17 /W3 /D_CRT_SECURE_NO_WARNINGS mfstream.cpp /Fe:mfstream.exe /link mfplat.lib mfreadwrite.lib mfuuid.lib ole32.lib
+          if errorlevel 1 exit /b 1
+          dir mfstream.exe
 
       - uses: actions/setup-node@v4
         with:
@@ -32,11 +37,11 @@ jobs:
         run: node --test tests/mf-bridge.test.cjs
 
       - name: Protocol, frames, audio and seek from the real decoder
-        run: node tests/verify-mfstream.cjs native/build/Release/mfstream.exe tests/fixtures/synthetic-8s-h264-aac.mp4
+        run: node tests/verify-mfstream.cjs native/mfstream.exe tests/fixtures/synthetic-8s-h264-aac.mp4
 
       - name: Decode to renderer, end to end
         env:
-          MFSTREAM: ${{ github.workspace }}\native\build\Release\mfstream.exe
+          MFSTREAM: ${{ github.workspace }}\native\mfstream.exe
           FIXTURE: ${{ github.workspace }}\tests\fixtures\synthetic-8s-h264-aac.mp4
         run: npx electron tests/mf-e2e.ui.cjs
 
