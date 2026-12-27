@@ -47,4 +47,5 @@ async function probe(file) {
   console.log('codec matrix');
   for (const r of rows) console.log(' ', r.label.padEnd(28), '->', r.verdict, '| frames', r.video, '| audio packets', r.audio, r.audioInfo);
   console.log('PASS: baseline plays; the rest are reported above');
+  process.exit(0); // under Electron the app loop would otherwise keep the job alive
 })().catch((e) => { console.error('FAIL', e && e.message); process.exit(1); });
