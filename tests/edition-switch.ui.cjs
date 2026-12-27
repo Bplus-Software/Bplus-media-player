@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 const { pathToFileURL } = require('node:url');
 
 const APP = path.join(__dirname, '..', 'edition', 'app');
+console.log('harness env BPLUS_MF_FORCE=' + JSON.stringify(process.env.BPLUS_MF_FORCE));
 const fixture = process.env.FIXTURE || path.join(__dirname, 'fixtures', 'synthetic-8s-h264-aac.mp4');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const wait = async (fn, ms = 20000) => { const t = Date.now(); for (;;) { if (await fn()) return true; if (Date.now() - t > ms) return false; await sleep(100); } };
