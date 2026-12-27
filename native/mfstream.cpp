@@ -164,7 +164,9 @@ int main(int argc, char** argv) {
 
   LARGE_INTEGER t0, freq; QueryPerformanceCounter(&t0); QueryPerformanceFrequency(&freq);
   unsigned int frames = 0, audioPackets = 0;
-  bool paused = false, done = false;
+  // Start closed: the player tells the bridge when it wants data, so the decoder never races
+  // ahead of the sink and the pipe is the only buffer.
+  bool paused = true, done = false;
 
   while (!done) {
     for (const std::string& cmd : pollCommands()) {
