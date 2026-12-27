@@ -48,6 +48,12 @@ jobs:
           FIXTURE: ${{ github.workspace }}\tests\fixtures\synthetic-8s-h264-aac.mp4
         run: npx electron tests/mf-e2e.ui.cjs
 
+      - name: Twenty seconds and four seeks on a 150 s film
+        env:
+          MFSTREAM: ${{ github.workspace }}\native\mfstream.exe
+          FIXTURE: ${{ github.workspace }}\tests\fixtures\long-150s-h264-aac.mp4
+        run: npx electron tests/mf-longrun.ui.cjs
+
       - name: The edition opens the sink itself
         env:
           FIXTURE: ${{ github.workspace }}\tests\fixtures\synthetic-8s-h264-aac.mp4
