@@ -16,7 +16,9 @@
     '  float y=texture2D(texY,t).r;',
     '  vec2 c=texture2D(texUV,t).ra;',
     '  float u=c.x-0.5; float v=c.y-0.5;',
-    '  y=y-0.0625;',
+    // Limited range: luma runs 16..235, so it needs the offset and the 1.164 scale together,
+    // or the whole picture comes out dark (white landed at 203 instead of 235).
+    '  y=1.164*(y-0.0625);',
     '  float r=y+1.5958*v;',
     '  float g=y-0.3917*u-0.8129*v;',
     '  float b=y+2.0172*u;',
