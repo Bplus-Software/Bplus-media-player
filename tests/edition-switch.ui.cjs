@@ -33,6 +33,15 @@ app.once('browser-window-created', (_e, win) => {
       const entry = { path: fixture, url: pathToFileURL(fixture).href, name: 'film.mp4' };
       await j(`(() => { window.bplusPrefs.autoplay = true; playlist.push(${JSON.stringify(entry)}); return playAt(0, true).then(() => true); })()`);
       const ready = await wait(() => j('player.videoWidth > 0 && player.readyState >= 2'));
+      if (!ready) {
+        const diag = await j(`(() => ({
+          readyState: player.readyState, vw: player.videoWidth, paused: player.paused,
+          canvas: !!document.querySelector('.mf-canvas'),
+          error: (player.error && player.error.message) || null }))()`);
+        console.log('diag', JSON.stringify(diag));
+        const logPath = path.join(app.getPath('userData'), 'mf.log');
+        console.log('mf.log', fs.existsSync(logPath) ? fs.readFileSync(logPath, 'utf8').slice(-1500) : '(none)');
+      }
       assert.ok(ready, 'the player reported a picture');
       await sleep(1200);
       const state = await j(`(() => {
