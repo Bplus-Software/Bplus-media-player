@@ -266,7 +266,7 @@ async function playAt(i, forcePlay=false, noPlay=false) {
    await new Promise((resolve,reject)=>{let timer;const clean=()=>{clearTimeout(timer);player.removeEventListener('loadedmetadata',ready);player.removeEventListener('error',failed)};const ready=()=>{clean();resolve()};const failed=()=>{clean();reject(Error('DECODE_FAILED'))};player.addEventListener('loadedmetadata',ready);player.addEventListener('error',failed);timer=setTimeout(failed,20000);
     // A file this build cannot decode goes through Windows' decoders: the sink opens the path and
     // raises loadedmetadata itself, so everything after this stays as it was.
-    if(result.needsMf&&mfSink){mfSink.open(decodeURIComponent(String(result.url).replace(/^file:\/\//,'')),0).catch(()=>failed());}
+    if(result.needsMf&&mfSink){mfSink.open(decodeURIComponent(String(result.url).replace(/^file:\/{2,3}/,'')),0).catch(()=>failed());}
     else player.src=result.url;});
    if(serial!==playbackSerial)return;
    if(result.sidecar&&window.BPLUS_SC)window.BPLUS_SC.start(item.path,result.sidecar.idx,result.sidecar.total);

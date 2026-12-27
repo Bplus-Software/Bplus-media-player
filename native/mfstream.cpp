@@ -20,6 +20,7 @@
 #include <stdio.h>
 #include <stdarg.h>
 #include <string>
+#include <ctype.h>
 #include <deque>
 #include <vector>
 #include <string.h>
@@ -93,6 +94,12 @@ int main(int argc, char** argv) {
     else if (a == "--no-audio") wantAudio = false;
   }
   g_in = GetStdHandle(STD_INPUT_HANDLE);
+  logj("{\"argv\":\"%s\",\"argc\":%d}", path.c_str(), argc);
+  if (path.size() < 3 || !isalpha((unsigned char)path[0]) || path[1] != ':' || (path[2] != '\\' && path[2] != '/')) {
+    sendError("bad path: " + path);
+    logj("{\"error\":\"bad path\"}");
+    return 1;
+  }
 
   if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) { sendError("com"); return 1; }
   if (FAILED(MFStartup(MF_VERSION, MFSTARTUP_FULL))) { sendError("mfstartup"); return 1; }
