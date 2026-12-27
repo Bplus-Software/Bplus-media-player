@@ -26,6 +26,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   assert.equal(info.audio.channels, 1);
   assert.equal(info.audio.bits, 16);
 
+  child.stdin.write('play\n');
   await sleep(1500);
   const first = packets.filter((p) => p.kind === 'video');
   if (first.length < 20) {
