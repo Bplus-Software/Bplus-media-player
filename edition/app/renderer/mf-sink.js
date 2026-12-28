@@ -250,7 +250,18 @@
       bridge.onError = (e) => { this.errorValue = { code: 4, message: String(e && e.message || e) }; this.video.dispatchEvent(new Event('error')); };
     }
 
+    /* After a film this machine cannot decode, the next one must open clean: no leftover frames,
+       no dead helper, no stale size. */
+    reset() {
+      this.active = false; this.paused = true; this.ended = false;
+      this.frames.length = 0; this.audioQueue.length = 0;
+      this.width = 0; this.height = 0; this.audioUnavailable = false;
+      this.cancelTick();
+      if (this.bridge) this.bridge.close();
+    }
+
     async open(file, startSec) {
+      this.reset();
       this.ensureCanvas();
       let info;
       try {
@@ -258,6 +269,7 @@
       } catch (e) {
         // The helper refusing the file is not a player crash: hand the reason up so the app can
         // say the machine cannot decode this film.
+        this.reset();
         const err = new Error(String((e && e.message) || e)); err.code = 'OPEN_FAILED'; throw err;
       }
       this.duration = (info.durationMs || 0) / 1000;
@@ -267,7 +279,7 @@
       // Nothing to paint is not a broken file: the app says the format is unsupported instead of
       // leaving a black window up for two hours.
       if (!this.width || !this.height) {
-        if (this.bridge) this.bridge.close();
+        this.reset();
         const err = new Error('VIDEO_UNSUPPORTED'); err.code = 'VIDEO_UNSUPPORTED'; throw err;
       }
       this.ensureAudio(info.audio);
