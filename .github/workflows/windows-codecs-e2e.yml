@@ -81,7 +81,7 @@ jobs:
           FIXTURE: ${{ github.workspace }}\tests\fixtures\full-2h.mp4
         run: npx electron tests/mf-fullfilm.ui.cjs
 
-      - name: Unsupported sound and video are explained in the app
+      - name: AC3 and HEVC play, and a damaged file is still explained
         env:
           BPLUS_MF_FORCE: '1'
         run: |
