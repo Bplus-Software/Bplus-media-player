@@ -87,6 +87,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force edition\native | Out-Null
           Copy-Item native\mfstream.exe edition\native\mfstream.exe
+          Copy-Item native\*.dll edition\native\ -Force
           npx electron tests/mf-unsupported.ui.cjs
 
       - name: What the runtime itself carries
@@ -101,6 +102,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force edition\native | Out-Null
           Copy-Item native\mfstream.exe edition\native\mfstream.exe
+          Copy-Item native\*.dll edition\native\ -Force
           npx electron tests/edition-switch.ui.cjs
 
       - name: Collect the frames

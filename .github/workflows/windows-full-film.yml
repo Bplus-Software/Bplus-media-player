@@ -19,12 +19,23 @@ jobs:
       - name: Toolchain
         uses: ilammy/msvc-dev-cmd@v1
 
+      - name: Bundled fallback decoders (LGPL FFmpeg, pinned)
+        shell: pwsh
+        run: |
+          $url = 'https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-12-27-12-42/ffmpeg-n8.1.4-49-gaa9f7a5289-win64-lgpl-shared-8.1.zip'
+          Invoke-WebRequest -Uri $url -OutFile ff.zip
+          Expand-Archive ff.zip -DestinationPath ff
+          $root = (Get-ChildItem ff -Directory | Select-Object -First 1).FullName
+          if (-not (Test-Path "$root\include\libavcodec\avcodec.h")) { throw 'ffmpeg headers missing' }
+          "FFROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
       - name: Build mfstream.exe
         shell: cmd
         run: |
           cd native
-          cl /nologo /EHsc /std:c++17 /W3 /D_CRT_SECURE_NO_WARNINGS mfstream.cpp /Fe:mfstream.exe /link mfplat.lib mfreadwrite.lib mfuuid.lib ole32.lib
+          cl /nologo /EHsc /std:c++17 /W3 /D_CRT_SECURE_NO_WARNINGS mfstream.cpp fallback.cpp /I"%FFROOT%\include" /Fe:mfstream.exe /link /LIBPATH:"%FFROOT%\lib" avcodec.lib avutil.lib swresample.lib mfplat.lib mfreadwrite.lib mfuuid.lib ole32.lib
           if errorlevel 1 exit /b 1
+          copy /y "%FFROOT%\bin\*.dll" . >nul
 
       - uses: actions/setup-node@v4
         with:
@@ -40,4 +51,5 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force edition\native | Out-Null
           Copy-Item native\mfstream.exe edition\native\mfstream.exe
+          Copy-Item native\*.dll edition\native\ -Force
           npx electron tests/mf-fullplay.ui.cjs
