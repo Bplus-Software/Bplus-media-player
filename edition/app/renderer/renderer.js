@@ -64,11 +64,11 @@ function fmt(t) {
   return [h, m, s].map(n => String(n).padStart(2, '0')).join(':');
 }
 
-function showOsd(text) {
+function showOsd(text, holdMs) {
   osd.textContent = text;
   osd.style.opacity = 1;
   clearTimeout(showOsd._t);
-  showOsd._t = setTimeout(() => { osd.style.opacity = 0; }, 1300);
+  showOsd._t = setTimeout(() => { osd.style.opacity = 0; }, holdMs || 1300);
 }
 
 /* ---------- Playlist ---------- */
@@ -246,13 +246,13 @@ function prepReason(x){if(!x)return '';const en=window.bplusPrefs?.language==='e
   if(x.kind==='video10')return en?'Why: this video format (10-bit or 4:2:2) cannot be shown directly, so it is converted.':'السبب: صيغة الفيديو (\u206610\u2069 بت أو \u20664:2:2\u2069) لا تُعرض مباشرة، لذلك تُحوَّل.';
   if(x.kind==='track')return en?'Why: audio track '+x.n+' was chosen, which needs a prepared copy.':'السبب: اخترت المسار الصوتي '+x.n+'، ويحتاج نسخة مجهّزة.';
   return en?'Why: the file did not play directly, so it is converted.':'السبب: تعذّر تشغيل الملف مباشرة، لذلك يُحوَّل.';}
-function mediaFailure(code){const en=window.bplusPrefs?.language==='en';const messages={ENGINE_MISSING:en?'Offline decoder is missing. Reinstall B+.':'محرك التشغيل غير موجود. أعد تثبيت B+.',DISK_FULL:en?'Not enough free disk space for preparation.':'المساحة غير كافية لتجهيز الملف.',NO_READABLE_STREAM:en?'No readable media stream. The file may be damaged or protected.':'تعذر قراءة الوسائط. قد يكون الملف تالفًا أو محميًا.',CONVERSION_FAILED:en?'This file could not be prepared. The codec may be unsupported, damaged or protected.':'تعذر تجهيز الملف. قد يكون الترميز غير مدعوم أو الملف تالفًا أو محميًا.'};return messages[code]||(en?'Could not open this media file.':'تعذر فتح ملف الوسائط.');}
+function mediaFailure(code){const en=window.bplusPrefs?.language==='en';const messages={VIDEO_UNSUPPORTED:en?'This device cannot decode this film\'s video format.':'تعذّر فك ترميز الفيديو على هذا الجهاز.',ENGINE_MISSING:en?'Offline decoder is missing. Reinstall B+.':'محرك التشغيل غير موجود. أعد تثبيت B+.',DISK_FULL:en?'Not enough free disk space for preparation.':'المساحة غير كافية لتجهيز الملف.',NO_READABLE_STREAM:en?'No readable media stream. The file may be damaged or protected.':'تعذر قراءة الوسائط. قد يكون الملف تالفًا أو محميًا.',CONVERSION_FAILED:en?'This file could not be prepared. The codec may be unsupported, damaged or protected.':'تعذر تجهيز الملف. قد يكون الترميز غير مدعوم أو الملف تالفًا أو محميًا.'};return messages[code]||(en?'Could not open this media file.':'تعذر فتح ملف الوسائط.');}
 async function playAt(i, forcePlay=false, noPlay=false) {
   if (i < 0 || i >= playlist.length) return;
   savePosition();const serial=++playbackSerial;
   if(window.BPLUS_X)BPLUS_X.onFileChange(playlist[i]);else if(typeof setOffArmed==='function'){cancelOff();setOffArmed(false);}
   current = i;const item = playlist[i];
-  if(window.BPLUS_SC)window.BPLUS_SC.stop();player.pause();player.removeAttribute('src');player.load();audioViz.hidden=true;
+  if(window.BPLUS_SC)window.BPLUS_SC.stop();player.pause();player.removeAttribute('src');player.load();audioViz.hidden=true;prep.hidden=true;
   activeResumeKey=null;
   const key=resumeKey(item.path);let resume=window.bplusPrefs?.resumeOn===false?0:(resumePositions[key]?.time||0);
   if(window.BPLUS_X&&BPLUS_X.pendingSeek!=null){resume=BPLUS_X.pendingSeek;BPLUS_X.pendingSeek=null}
@@ -264,10 +264,10 @@ async function playAt(i, forcePlay=false, noPlay=false) {
    player.addEventListener('loadedmetadata',()=>{
     if(serial===playbackSerial&&resume>0&&resume<player.duration-.5){player.currentTime=resume;showOsd(L('استكمال من ','Resuming from ')+iso(fmt(resume)));}
    },{once:true});
-   await new Promise((resolve,reject)=>{let timer;const clean=()=>{clearTimeout(timer);player.removeEventListener('loadedmetadata',ready);player.removeEventListener('error',failed)};const ready=()=>{clean();resolve()};const failed=()=>{clean();reject(Error('DECODE_FAILED'))};player.addEventListener('loadedmetadata',ready);player.addEventListener('error',failed);timer=setTimeout(failed,20000);
+   await new Promise((resolve,reject)=>{let timer;const clean=()=>{clearTimeout(timer);player.removeEventListener('loadedmetadata',ready);player.removeEventListener('error',failed)};const ready=()=>{clean();resolve()};const failed=(code)=>{clean();reject(Error(typeof code==='string'?code:'DECODE_FAILED'))};player.addEventListener('loadedmetadata',ready);player.addEventListener('error',failed);timer=setTimeout(failed,20000);
     // A file this build cannot decode goes through Windows' decoders: the sink opens the path and
     // raises loadedmetadata itself, so everything after this stays as it was.
-    if(result.needsMf&&mfSink){mfSink.open(decodeURIComponent(String(result.url).replace(/^file:\/{2,3}/,'')),0).then(()=>{if(mfSink.audioUnavailable)showOsd(L('الصوت مش مدعوم على الجهاز ده، الفيلم هيشتغل بدون صوت','This device cannot decode this film\'s audio, so it plays silently'));}).catch(e=>{if(e&&e.code==='VIDEO_UNSUPPORTED')showOsd(L('الجهاز مش بيدعم ترميز الفيديو ده','This device cannot decode this video format'));failed();});}
+    if(result.needsMf&&mfSink){mfSink.open(decodeURIComponent(String(result.url).replace(/^file:\/{2,3}/,'')),0).then(()=>{if(mfSink.audioUnavailable)showOsd(L('تعذّر فك ترميز الصوت على هذا الجهاز، وسيُشغَّل الفيلم بدون صوت','This device cannot decode the film\'s sound, so it plays without audio'),10000);}).catch(e=>{failed(e&&e.code==='VIDEO_UNSUPPORTED'?'VIDEO_UNSUPPORTED':'DECODE_FAILED');});}
     else player.src=result.url;});
    if(serial!==playbackSerial)return;
    if(result.sidecar&&window.BPLUS_SC)window.BPLUS_SC.start(item.path,result.sidecar.idx,result.sidecar.total);

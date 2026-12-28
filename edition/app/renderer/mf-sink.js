@@ -255,6 +255,14 @@
       const info = await this.bridge.open({ file, startMs: Math.round((startSec || 0) * 1000) });
       this.duration = (info.durationMs || 0) / 1000;
       this.width = info.width || 0; this.height = info.height || 0;
+      // The helper says up front whether Windows could give it an audio format for this film.
+      this.audioUnavailable = info.audioUnavailable === true;
+      // Nothing to paint is not a broken file: the app says the format is unsupported instead of
+      // leaving a black window up for two hours.
+      if (!this.width || !this.height) {
+        if (this.bridge) this.bridge.close();
+        const err = new Error('VIDEO_UNSUPPORTED'); err.code = 'VIDEO_UNSUPPORTED'; throw err;
+      }
       this.ensureAudio(info.audio);
       this.active = true;
       this.readyStateValue = 4;
