@@ -252,7 +252,14 @@
 
     async open(file, startSec) {
       this.ensureCanvas();
-      const info = await this.bridge.open({ file, startMs: Math.round((startSec || 0) * 1000) });
+      let info;
+      try {
+        info = await this.bridge.open({ file, startMs: Math.round((startSec || 0) * 1000) });
+      } catch (e) {
+        // The helper refusing the file is not a player crash: hand the reason up so the app can
+        // say the machine cannot decode this film.
+        const err = new Error(String((e && e.message) || e)); err.code = 'OPEN_FAILED'; throw err;
+      }
       this.duration = (info.durationMs || 0) / 1000;
       this.width = info.width || 0; this.height = info.height || 0;
       // The helper says up front whether Windows could give it an audio format for this film.

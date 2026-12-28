@@ -24,6 +24,7 @@ const prepState = `(() => { const el = document.getElementById('media-preparatio
 
 app.once('browser-window-created', (_e, win) => {
   win.setContentSize(1000, 640);
+  win.webContents.on('console-message', (_ev, _level, message) => console.log('renderer:', message));
   win.webContents.once('did-finish-load', async () => {
     const j = (s) => win.webContents.executeJavaScript(s);
     // The app hides a toast by itself, so keep the first text it shows instead of reading later.
@@ -59,7 +60,7 @@ app.once('browser-window-created', (_e, win) => {
       console.log('hevc', JSON.stringify(hevc));
       fs.writeFileSync(path.join(__dirname, 'out-unsupported-video.png'), (await win.webContents.capturePage()).toPNG());
       assert.ok(shown, 'a message appears for undecodable video, got: ' + JSON.stringify(hevc));
-      assert.ok(/ترميز|فيديو|format|video/i.test(hevc.text), 'the message talks about the video format, got: ' + hevc.text);
+      assert.ok(/ترميز|فيديو|decode|format|video/i.test(hevc.text), 'the message says the film cannot be decoded, got: ' + hevc.text);
       assert.ok(hevc.name.length > 0, 'the message names the film');
 
       // 3) one language per screen: the same AC3 film with English chosen
