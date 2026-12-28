@@ -255,6 +255,8 @@
     async open(file, startSec) {
       this.ensureCanvas();
       const info = await this.bridge.open({ file, startMs: Math.round((startSec || 0) * 1000) });
+      if (!info.width || !info.height) { if (this.bridge) this.bridge.close(); const err = new Error('VIDEO_UNSUPPORTED'); err.code = 'VIDEO_UNSUPPORTED'; throw err; }
+      this.audioUnavailable = info.audioUnavailable === true;
       this.duration = (info.durationMs || 0) / 1000;
       this.width = info.width || 0; this.height = info.height || 0;
       this.ensureAudio(info.audio);

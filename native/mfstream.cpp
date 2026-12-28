@@ -177,7 +177,7 @@ int main(int argc, char** argv) {
     "{\"durationMs\":%u,\"width\":%u,\"height\":%u,\"fps\":0,\"audio\":{\"rate\":%u,\"channels\":%u,\"bits\":%u}}",
     ms(dur100), vw, vh, arate, ach, abits);
   else _snprintf_s(info, sizeof(info), _TRUNCATE,
-    "{\"durationMs\":%u,\"width\":%u,\"height\":%u,\"fps\":0,\"audio\":null}", ms(dur100), vw, vh);
+    "{\"durationMs\":%u,\"width\":%u,\"height\":%u,\"fps\":0,\"audio\":null,\"audioUnavailable\":%s}", ms(dur100), vw, vh, wantAudio ? "true" : "false");
   sendInfo(info);
   logj("{\"info\":%s}", info);
 

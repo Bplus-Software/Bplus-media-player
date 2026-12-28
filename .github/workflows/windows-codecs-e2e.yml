@@ -65,6 +65,14 @@ jobs:
           FIXTURE: ${{ github.workspace }}\tests\fixtures\full-2h.mp4
         run: npx electron tests/mf-fullfilm.ui.cjs
 
+      - name: Unsupported sound and video are explained in the app
+        env:
+          BPLUS_MF_FORCE: '1'
+        run: |
+          New-Item -ItemType Directory -Force edition\native | Out-Null
+          Copy-Item native\mfstream.exe edition\native\mfstream.exe
+          npx electron tests/mf-unsupported.ui.cjs
+
       - name: The edition opens the sink itself
         env:
           FIXTURE: ${{ github.workspace }}\tests\fixtures\synthetic-8s-h264-aac.mp4
@@ -82,6 +90,9 @@ jobs:
           path: |
             tests/out-e2e.png
             tests/out-edition.png
+            tests/out-unsupported-audio.png
+            tests/out-unsupported-video.png
+            tests/out-unsupported-english.png
             native/mfstream.exe
           if-no-files-found: warn
 
