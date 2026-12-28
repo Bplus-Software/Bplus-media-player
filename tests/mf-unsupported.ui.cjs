@@ -80,7 +80,10 @@ app.once('browser-window-created', (_e, win) => {
       assert.equal(await lang('en'), 'en');
       await play(path.join(codecs, 'h264-ac3.mp4'));
       const enMsg = await firstOsd();
-      // The text is there but the toast did not show in the picture: say exactly what covers it.
+      // Let the fade-in finish before judging or photographing it: the toast starts at opacity 0
+      // and takes a quarter of a second to appear.
+      await sleep(500);
+      // Say exactly what the toast looks like at the moment of the screenshot.
       const seen = await j(`(() => { const el = document.getElementById('osd'); const r = el.getBoundingClientRect();
         const cs = getComputedStyle(el); const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
         return { text: el.textContent, opacity: cs.opacity, z: cs.zIndex, rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)],

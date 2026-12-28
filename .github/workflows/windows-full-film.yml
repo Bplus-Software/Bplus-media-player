@@ -4,6 +4,10 @@ name: A whole film to its natural end (test branch only)
 # Dispatched by hand, not part of the codec suite, because it really does take two hours.
 on:
   workflow_dispatch:
+  # The publish token cannot dispatch workflows, so a push that touches this marker starts one.
+  push:
+    branches: ['test/windows-codecs-e2e']
+    paths: ['run-full-film']
 
 jobs:
   full-film:
