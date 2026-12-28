@@ -65,7 +65,9 @@ app.once('browser-window-created', (_e, win) => {
       console.log('hevc', JSON.stringify(hevc));
       fs.writeFileSync(path.join(__dirname, 'out-unsupported-video.png'), (await win.webContents.capturePage()).toPNG());
       assert.ok(shown, 'a message appears for undecodable video, got: ' + JSON.stringify(hevc));
-      assert.ok(/ترميز/.test(hevc.text) && !/[A-Za-z]/.test(hevc.text), 'the Arabic screen explains it in Arabic, got: ' + hevc.text);
+      // Latin names inside an isolate (a codec name, say) are allowed; un-isolated Latin is not.
+      assert.ok(/ترميز/.test(hevc.text) && !/[A-Za-z]/.test(hevc.text.replace(/\u2068[^\u2069]*\u2069/g, '')),
+        'the Arabic screen explains it in Arabic, got: ' + hevc.text);
       assert.ok(hevc.name.length > 0, 'the message names the film');
 
       // 3) A good film right after a failed one must play: the app recovers, it does not stay stuck
