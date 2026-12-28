@@ -9,7 +9,8 @@ contextBridge.exposeInMainWorld('bplus', {
     play: () => ipcRenderer.send('mf:cmd', 'play'),
     pause: () => ipcRenderer.send('mf:cmd', 'pause'),
     setRate: (r) => ipcRenderer.send('mf:cmd', 'rate ' + Number(r).toFixed(3)),
-    close: () => ipcRenderer.send('mf:cmd', 'quit')
+    close: () => ipcRenderer.send('mf:cmd', 'quit'),
+    hevc: () => ipcRenderer.invoke('mf:hevc')
   },
   prepareMedia:(p,force,audioIdx,opts)=>ipcRenderer.invoke('media:prepare',p,force,audioIdx,opts),
   sidecarStart:(p,idx)=>ipcRenderer.invoke('media:sidecar-start',p,idx),

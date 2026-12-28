@@ -317,6 +317,22 @@ ipcMain.handle('mf:open', async (_e, file) => {
     throw e;
   }
 });
+// HEVC is not part of Windows: it needs Microsoft's HEVC extension, which is the paid package
+// everywhere except on machines whose maker licensed it. The app says which case this machine is
+// in instead of guessing, so "this device cannot decode it" is never the end of the story.
+let hevcCache = null;
+async function hevcStatus() {
+  if (hevcCache) return hevcCache;
+  const ps = 'Get-AppxPackage -Name Microsoft.HEVCVideoExtension* | Select-Object -First 1 -ExpandProperty Version';
+  const r = await new Promise((resolve) => {
+    require('child_process').execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', ps],
+      { windowsHide: true, timeout: 20000 }, (err, out) => resolve({ ok: !err, version: String(out || '').trim() }));
+  });
+  hevcCache = { installed: !!r.version, version: r.version || null, probed: r.ok };
+  return hevcCache;
+}
+ipcMain.handle('mf:hevc', () => hevcStatus());
+
 ipcMain.on('mf:cmd', (_e, line) => {
   if (!mfBridge || typeof line !== 'string') return;
   if (line === 'play') mfBridge.play();
