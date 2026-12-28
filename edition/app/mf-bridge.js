@@ -85,8 +85,12 @@ class MfBridge {
       this.child = child;
       this.reader = new PacketReader();
       this.pending = { resolve, reject };
-      child.once('error', (e) => { if (!settled) { settled = true; this.pending = null; reject(new Error('MF_HELPER_MISSING')); } });
+      // A helper from an earlier open can close after the next one has started; its exit must not
+      // answer for the new file, or a good film fails right after an undecodable one.
+      const current = () => this.child === child;
+      child.once('error', (e) => { if (current() && !settled) { settled = true; this.pending = null; reject(new Error('MF_HELPER_MISSING')); } });
       child.stdout.on('data', (chunk) => {
+        if (!current()) return;
         let packets;
         try { packets = this.reader.push(chunk); }
         catch (e) {
@@ -97,6 +101,7 @@ class MfBridge {
         }
         for (const p of packets) {
           if (p.kind === 'info' && this.pending) { const { resolve: r } = this.pending; this.pending = null; settled = true; r(p.info); continue; }
+          if (p.kind === 'error' && this.pending) { const { reject: rj } = this.pending; this.pending = null; settled = true; rj(new Error(p.message)); continue; }
           if (p.kind === 'video') this.stats.video++;
           if (p.kind === 'audio') this.stats.audio++;
           try { this.send(p); }
@@ -109,6 +114,7 @@ class MfBridge {
       let err = '';
       child.stderr.on('data', (b) => { const s = b.toString(); err = (err + s).slice(-8192); for (const line of s.split('\n')) if (line.trim()) this.onLog(line.trim()); });
       child.once('close', (code) => {
+        if (!current()) return;
         if (this.pending) { const { reject: rj } = this.pending; this.pending = null; settled = true; rj(new Error('MF_HELPER_EXIT_' + code)); return; }
         this.send({ kind: 'closed', code });
       });
