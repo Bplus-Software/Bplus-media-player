@@ -30,8 +30,10 @@ jobs:
         with:
           node-version: '20'
 
+      # 45 is the oldest major still supported by Electron's own schedule (33 reached end of life
+      # on 28 April 2025), and it is the major the main player already runs.
       - name: Install Electron for the renderer half
-        run: npm install --no-audit --no-fund --no-save electron@33.4.11
+        run: npm install --no-audit --no-fund --no-save electron@45.8.2
 
       - name: Unit tests for the packet bridge
         run: node --test tests/mf-bridge.test.cjs
@@ -72,6 +74,11 @@ jobs:
           New-Item -ItemType Directory -Force edition\native | Out-Null
           Copy-Item native\mfstream.exe edition\native\mfstream.exe
           npx electron tests/mf-unsupported.ui.cjs
+
+      - name: What the runtime itself carries
+        env:
+          BPLUS_MF_FORCE: '1'
+        run: npx electron tests/runtime-codecs.cjs
 
       - name: The edition opens the sink itself
         env:

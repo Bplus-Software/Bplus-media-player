@@ -39,6 +39,8 @@ app.once('browser-window-created', (_e, win) => {
       // 1) AC3 audio: the picture plays, the sound cannot be decoded, and the app says so
       await play(path.join(fixtures, 'h264-ac3.mp4'));
       const ac3Msg = await firstOsd();
+      // The message appears when the file opens; give the clock a moment to prove the picture runs.
+      const moving = await wait(async () => (await j('+player.currentTime.toFixed(3)')) > 0.2, 15000);
       const ac3 = await j(`(() => { const s = window.__mfSink;
         return { lang: window.bplusPrefs.language, w: player.videoWidth, h: player.videoHeight,
           t: +player.currentTime.toFixed(2), sink: !!s, audioUnavailable: s ? s.audioUnavailable : 'no sink' }; })()`);
@@ -48,7 +50,7 @@ app.once('browser-window-created', (_e, win) => {
       assert.ok(/صوت|sound|audio/i.test(ac3Msg), 'the message talks about the sound, got: ' + ac3Msg);
       assert.equal(ac3.audioUnavailable, true, 'the sink knows the sound cannot be decoded');
       assert.ok(ac3.w > 0 && ac3.h > 0, 'the picture still plays');
-      assert.ok(ac3.t > 0.2, 'playback is running, got t=' + ac3.t);
+      assert.ok(moving, 'playback is running, got t=' + ac3.t);
 
       // 2) HEVC: nothing to paint, so the window says the format is unsupported rather than black
       await play(path.join(fixtures, 'h265-aac.mp4'));
