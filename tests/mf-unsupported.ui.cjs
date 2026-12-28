@@ -80,7 +80,14 @@ app.once('browser-window-created', (_e, win) => {
       assert.equal(await lang('en'), 'en');
       await play(path.join(codecs, 'h264-ac3.mp4'));
       const enMsg = await firstOsd();
-      console.log('english-audio', JSON.stringify({ msg: enMsg }));
+      // The text is there but the toast did not show in the picture: say exactly what covers it.
+      const seen = await j(`(() => { const el = document.getElementById('osd'); const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el); const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return { text: el.textContent, opacity: cs.opacity, z: cs.zIndex, rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)],
+          parent: el.parentNode ? el.parentNode.id || el.parentNode.className : null,
+          covering: at ? (at.id || at.className || at.tagName) : null,
+          sameNode: at === el, connected: el.isConnected }; })()`);
+      console.log('english-audio', JSON.stringify({ msg: enMsg, seen }));
       fs.writeFileSync(path.join(__dirname, 'out-unsupported-english.png'), (await win.webContents.capturePage()).toPNG());
       assert.ok(enMsg.length > 0, 'the English screen shows a message');
       assert.ok(/[A-Za-z]/.test(enMsg) && !arabic.test(enMsg), 'English screen shows an English message, got: ' + enMsg);
