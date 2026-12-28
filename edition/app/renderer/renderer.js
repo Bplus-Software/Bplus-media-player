@@ -64,11 +64,15 @@ function fmt(t) {
   return [h, m, s].map(n => String(n).padStart(2, '0')).join(':');
 }
 
-function showOsd(text, holdMs) {
+function showOsd(text, holdMs, sticky) {
+  // A notice that explains why a film has no sound must not be replaced a moment later by an
+  // ordinary toast, or it is gone before it can be read.
+  if (!sticky && showOsd._until && Date.now() < showOsd._until) return;
   osd.textContent = text;
   osd.style.opacity = 1;
   clearTimeout(showOsd._t);
-  showOsd._t = setTimeout(() => { osd.style.opacity = 0; }, holdMs || 1300);
+  showOsd._until = sticky ? Date.now() + (holdMs || 1300) : 0;
+  showOsd._t = setTimeout(() => { osd.style.opacity = 0; showOsd._until = 0; }, holdMs || 1300);
 }
 
 /* ---------- Playlist ---------- */
@@ -267,7 +271,7 @@ async function playAt(i, forcePlay=false, noPlay=false) {
    await new Promise((resolve,reject)=>{let timer;const clean=()=>{clearTimeout(timer);player.removeEventListener('loadedmetadata',ready);player.removeEventListener('error',failed)};const ready=()=>{clean();resolve()};const failed=(code)=>{clean();reject(Error(typeof code==='string'?code:'DECODE_FAILED'))};player.addEventListener('loadedmetadata',ready);player.addEventListener('error',failed);timer=setTimeout(failed,20000);
     // A file this build cannot decode goes through Windows' decoders: the sink opens the path and
     // raises loadedmetadata itself, so everything after this stays as it was.
-    if(result.needsMf&&mfSink){mfSink.open(decodeURIComponent(String(result.url).replace(/^file:\/{2,3}/,'')),0).then(()=>{if(mfSink.audioUnavailable)showOsd(L('تعذّر فك ترميز الصوت على هذا الجهاز، وسيُشغَّل الفيلم بدون صوت','This device cannot decode the film\'s sound, so it plays without audio'),10000);}).catch(e=>{const code=(e&&e.code)||'';const why=code==='VIDEO_UNSUPPORTED'||/no readable stream/i.test(String((e&&e.message)||e))?'VIDEO_UNSUPPORTED':(code==='OPEN_FAILED'?'OPEN_FAILED':'DECODE_FAILED');console.error('mf open failed:',why,'|',code,(e&&e.message)||String(e));failed(why);});}
+    if(result.needsMf&&mfSink){mfSink.open(decodeURIComponent(String(result.url).replace(/^file:\/{2,3}/,'')),0).then(()=>{if(mfSink.audioUnavailable)showOsd(L('تعذّر فك ترميز الصوت على هذا الجهاز، وسيُشغَّل الفيلم بدون صوت','This device cannot decode the film\'s sound, so it plays without audio'),10000,true);}).catch(e=>{const code=(e&&e.code)||'';const why=code==='VIDEO_UNSUPPORTED'||/no readable stream/i.test(String((e&&e.message)||e))?'VIDEO_UNSUPPORTED':(code==='OPEN_FAILED'?'OPEN_FAILED':'DECODE_FAILED');console.error('mf open failed:',why,'|',code,(e&&e.message)||String(e));failed(why);});}
     else player.src=result.url;});
    if(serial!==playbackSerial)return;
    if(result.sidecar&&window.BPLUS_SC)window.BPLUS_SC.start(item.path,result.sidecar.idx,result.sidecar.total);

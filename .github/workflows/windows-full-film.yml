@@ -1,0 +1,39 @@
+name: A whole film to its natural end (test branch only)
+
+# Two hours of playback at normal speed: the promise was that a full film plays in testing.
+# Dispatched by hand, not part of the codec suite, because it really does take two hours.
+on:
+  workflow_dispatch:
+
+jobs:
+  full-film:
+    runs-on: windows-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Build mfstream.exe
+        shell: cmd
+        run: |
+          cd native
+          cl /nologo /EHsc /std:c++17 /W3 /D_CRT_SECURE_NO_WARNINGS mfstream.cpp /Fe:mfstream.exe /link mfplat.lib mfreadwrite.lib mfuuid.lib ole32.lib
+          if errorlevel 1 exit /b 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install the supported Electron
+        run: npm install --no-audit --no-fund --no-save electron@45.8.2
+
+      - name: The whole two-hour film, from the first frame to the end
+        env:
+          FIXTURE: ${{ github.workspace }}\tests\fixtures\full-2h.mp4
+          BPLUS_MF_FORCE: '1'
+        run: |
+          New-Item -ItemType Directory -Force edition\native | Out-Null
+          Copy-Item native\mfstream.exe edition\native\mfstream.exe
+          npx electron tests/mf-fullplay.ui.cjs
