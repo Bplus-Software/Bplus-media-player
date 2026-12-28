@@ -31,8 +31,10 @@ app.once('browser-window-created', (_e, win) => {
       await play(path.join(fixtures, 'h264-ac3.mp4'));
       const ok1 = await wait(async () => (await j(osdText)).length > 0);
       await sleep(400);
-      const ac3 = await j(`(() => ({ osd: (document.getElementById('osd') || {}).textContent || '', lang: window.bplusPrefs.language,
-        w: player.videoWidth, h: player.videoHeight, t: +player.currentTime.toFixed(2) }))()`);
+      const ac3 = await j(`(() => { const el = document.getElementById('osd'); const s = window.__mfSink;
+        return { osd: el ? el.textContent : 'no element', cls: el ? el.className : '', lang: window.bplusPrefs.language,
+          w: player.videoWidth, h: player.videoHeight, t: +player.currentTime.toFixed(2),
+          sink: !!s, audioUnavailable: s ? s.audioUnavailable : 'no sink', active: s ? s.active : null }; })()`);
       console.log('ac3', JSON.stringify(ac3));
       fs.writeFileSync(path.join(__dirname, 'out-unsupported-audio.png'), (await win.webContents.capturePage()).toPNG());
       assert.ok(ok1, 'a message appears for undecodable audio');

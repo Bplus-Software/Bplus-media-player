@@ -25,6 +25,7 @@ const mfLink = (window.MF_SINK && window.bplus && window.bplus.mf) ? (() => {
 })() : null;
 const player = mfLink ? mfLink.player : playerEl;
 const mfSink = mfLink ? mfLink.sink : null;
+window.__mfSink = mfSink; // the Windows-decoder sink, for the tests and diagnostics
 const dropHint = $('drop-hint');
 const osd = $('osd');
 const playlistEl = $('playlist');
