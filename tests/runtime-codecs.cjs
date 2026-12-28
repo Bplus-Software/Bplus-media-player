@@ -13,7 +13,6 @@ const fixtures = path.join(__dirname, 'fixtures', 'codecs');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 app.commandLine.appendSwitch('disable-accelerated-video-decode');
-app.commandLine.appendSwitch('disable-gpu');
 app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'bplus-runtime-')));
 
 const versionFile = path.join(path.dirname(process.execPath), 'version');
@@ -36,7 +35,10 @@ console.log('runtime', JSON.stringify(runtime));
 
 app.whenReady().then(async () => {
   const win = new BrowserWindow({ show: false, width: 640, height: 400 });
-  await win.loadURL('data:text/html,<body style="margin:0;background:#000"><video id="v" muted playsinline style="width:100%"></video></body>');
+  const page = path.join(app.getPath('temp'), 'bplus-runtime-probe.html');
+  fs.writeFileSync(page, '<body style="margin:0;background:#000"><video id="v" muted playsinline style="width:100%"></video></body>');
+  await win.loadURL(pathToFileURL(page).href);
+  console.log('probe page loaded');
   const probe = async (file) => {
     const url = pathToFileURL(path.join(fixtures, file)).href;
     return win.webContents.executeJavaScript(`new Promise((resolve) => {
@@ -48,8 +50,12 @@ app.whenReady().then(async () => {
       v.src = ${JSON.stringify(url)};
     })`);
   };
+  console.log('probing h264-aac.mp4');
   const h264 = await probe('h264-aac.mp4');
+  console.log('h264', JSON.stringify(h264));
+  console.log('probing h265-aac.mp4');
   const hevc = await probe('h265-aac.mp4');
+  console.log('hevc', JSON.stringify(hevc));
   console.log('chromium_video', JSON.stringify({ h264, hevc }));
   // The H.264/AAC film decoding here means the runtime's own decoders did it: the app's Windows
   // path is not involved in this window, and hardware decode is off.
@@ -60,4 +66,4 @@ app.whenReady().then(async () => {
   await sleep(100);
   app.exit(ok ? 0 : 3);
 });
-setTimeout(() => { console.error('timeout'); app.exit(2); }, 90000).unref();
+setTimeout(() => { console.error('timeout'); app.exit(2); }, 60000).unref();
