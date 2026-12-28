@@ -79,12 +79,15 @@ bool openVideo(const char* codecName, int width, int height) {
   return true;
 }
 
-bool decodeVideo(const uint8_t* data, size_t size, int64_t ptsMs, std::vector<uint8_t>& nv12, int64_t& outPtsMs) {
+bool decodeVideo(const uint8_t* data, size_t size, int64_t ptsMs, std::vector<uint8_t>& nv12, int64_t& outPtsMs, int& outW, int& outH) {
   if (!gVideo || !gVideoFrame || !gVideoPacket) return false;
   if (!sendPacket(gVideo, gVideoPacket, data, size, ptsMs)) return false;
   if (avcodec_receive_frame(gVideo, gVideoFrame) < 0) return false;
   const bool ok = yuvToNv12(gVideoFrame, nv12);
-  if (ok) outPtsMs = gVideoFrame->pts >= 0 ? gVideoFrame->pts : ptsMs;
+  if (ok) {
+    outPtsMs = gVideoFrame->pts >= 0 ? gVideoFrame->pts : ptsMs;
+    outW = gVideoFrame->width; outH = gVideoFrame->height;
+  }
   av_frame_unref(gVideoFrame);
   return ok;
 }

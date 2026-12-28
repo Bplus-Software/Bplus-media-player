@@ -23,6 +23,7 @@
 #include <ctype.h>
 #include <deque>
 #include <vector>
+#include "fallback.h"
 #include <string.h>
 
 #pragma comment(lib, "mfplat.lib")
@@ -61,6 +62,29 @@ static void sendVideo(unsigned int pts, unsigned short w, unsigned short h, cons
 static void sendAudio(unsigned int pts, unsigned short rate, unsigned short ch, unsigned short bits, const unsigned char* d, unsigned int len) {
   header(3); w32(pts); w16(rate); w16(ch); w16(bits); w32(len); writeAll(d, len);
 }
+
+// Formats Windows itself may have no decoder for. The subtype is what the file
+// actually carries; each one maps to a decoder in the bundled fallback library.
+static const GUID kAV1 = {0x31305641, 0x0000, 0x0010, {0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71}};
+static const GUID kHEVC = {0x43564548, 0x0000, 0x0010, {0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71}};
+static const GUID kHEVCES = {0x53564548, 0x0000, 0x0010, {0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71}};
+static const GUID kMPEG2 = {0x00000050, 0x0000, 0x0010, {0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71}};
+static const GUID kVP90 = {0x30395056, 0x0000, 0x0010, {0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71}};
+static const GUID kAC3 = {0x00002000, 0x0000, 0x0010, {0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71}};
+static const GUID kEAC3 = {0x00002001, 0x0000, 0x0010, {0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71}};
+static const GUID kDTS = {0x00002008, 0x0000, 0x0010, {0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71}};
+
+static const char* fallbackNameFor(const GUID& g) {
+  if (g == kHEVC || g == kHEVCES) return "hevc";
+  if (g == kMPEG2) return "mpeg2video";
+  if (g == kVP90) return "vp9";
+  if (g == kAV1) return "av1";
+  if (g == kAC3) return "ac3";
+  if (g == kEAC3) return "eac3";
+  if (g == kDTS) return "dca";
+  return nullptr;
+}
+
 static void sendEnd(unsigned int frames, unsigned int audioPackets, unsigned int elapsed) { header(4); w32(frames); w32(audioPackets); w32(elapsed); }
 static void sendError(const std::string& m) { header(5); w32((unsigned int)m.size()); writeAll(m.data(), m.size()); }
 
@@ -143,6 +167,25 @@ int main(int argc, char** argv) {
     t->Release();
   }
 
+  // Windows had no decoder for this video stream: take the compressed samples and
+  // decode them with the bundled library. Windows stays the primary decoder.
+  bool fbVideo = false; const char* fbVideoName = nullptr;
+  if (!haveVideo) {
+    IMFMediaType* nat = nullptr;
+    if (SUCCEEDED(reader->GetNativeMediaType((DWORD)MF_SOURCE_READER_FIRST_VIDEO_STREAM, 0, &nat)) && nat) {
+      GUID sub = GUID_NULL;
+      nat->GetGUID(MF_MT_SUBTYPE, &sub);
+      fbVideoName = fallbackNameFor(sub);
+      UINT32 w = 0, h = 0;
+      MFGetAttributeSize(nat, MF_MT_FRAME_SIZE, &w, &h);
+      if (fbVideoName && w && h) {
+        vw = (unsigned short)w; vh = (unsigned short)h;
+        haveVideo = fbVideo = fb::openVideo(fbVideoName, (int)w, (int)h);
+      }
+      nat->Release();
+    }
+  }
+
   bool haveAudio = false; unsigned short arate = 0, ach = 0, abits = 16;
   if (wantAudio) {
     IMFMediaType* t = nullptr; MFCreateMediaType(&t);
@@ -163,6 +206,24 @@ int main(int argc, char** argv) {
     }
     t->Release();
   }
+
+  bool fbAudio = false;
+  if (!haveAudio) {
+    IMFMediaType* nat = nullptr;
+    if (SUCCEEDED(reader->GetNativeMediaType((DWORD)MF_SOURCE_READER_FIRST_AUDIO_STREAM, 0, &nat)) && nat) {
+      GUID sub = GUID_NULL;
+      nat->GetGUID(MF_MT_SUBTYPE, &sub);
+      const char* name = fallbackNameFor(sub);
+      UINT32 r = 0, c = 0;
+      nat->GetUINT32(MF_MT_AUDIO_SAMPLES_PER_SECOND, &r);
+      nat->GetUINT32(MF_MT_AUDIO_NUM_CHANNELS, &c);
+      if (name && r && c) {
+        arate = (unsigned short)r; ach = (unsigned short)c; abits = 16;
+        haveAudio = fbAudio = fb::openAudio(name, (int)r, (int)c);
+      }
+      nat->Release();
+    }
+  }
   if (!haveVideo && !haveAudio) { sendError("no readable stream"); return 1; }
 
   if (startMs > 0) {
@@ -171,6 +232,9 @@ int main(int argc, char** argv) {
     reader->SetCurrentPosition(GUID_NULL, pos);
     PropVariantClear(&pos);
   }
+
+  if (fbVideoName) logj("{\"fallbackVideo\":\"%s\",\"w\":%u,\"h\":%u}", fbVideoName, (unsigned)vw, (unsigned)vh);
+  if (fbAudio) logj("{\"fallbackAudio\":\"on\",\"rate\":%u,\"ch\":%u}", (unsigned)arate, (unsigned)ach);
 
   char info[512];
   if (haveAudio) _snprintf_s(info, sizeof(info), _TRUNCATE,
@@ -215,6 +279,13 @@ int main(int argc, char** argv) {
         if (SUCCEEDED(sample->ConvertToContiguousBuffer(&buf)) && buf) {
           BYTE* p = nullptr; DWORD len = 0;
           if (SUCCEEDED(buf->Lock(&p, nullptr, &len)) && p) {
+            if (fbVideo) {
+              std::vector<unsigned char> nv12; int64_t outPts = ms(ts); int dw = 0, dh = 0;
+              if (fb::decodeVideo(p, (size_t)len, ms(ts), nv12, outPts, dw, dh) && dw && dh && !nv12.empty()) {
+                sendVideo((unsigned int)outPts, (unsigned short)dw, (unsigned short)dh, nv12.data(), (unsigned int)nv12.size());
+                frames++;
+              }
+            } else {
             // Media Foundation pads NV12 to a 16-row-aligned height, so the buffer is often
             // taller than the picture. Repack to exactly w*h*3/2 so the renderer's texture
             // layout never depends on the decoder's padding.
@@ -235,6 +306,7 @@ int main(int argc, char** argv) {
               }
             }
             frames++;
+            }
             buf->Unlock();
           }
           buf->Release();
@@ -253,6 +325,17 @@ int main(int argc, char** argv) {
         if (SUCCEEDED(sample->ConvertToContiguousBuffer(&buf)) && buf) {
           BYTE* p = nullptr; DWORD len = 0;
           if (SUCCEEDED(buf->Lock(&p, nullptr, &len)) && p) {
+            if (fbAudio) {
+              std::vector<unsigned char> pcm; int64_t outPts = ms(ts);
+              if (fb::decodeAudio(p, (size_t)len, ms(ts), pcm, outPts) && !pcm.empty()) {
+                sendAudio((unsigned int)outPts, arate, ach, abits, pcm.data(), (unsigned int)pcm.size());
+                audioPackets++;
+              }
+              buf->Unlock();
+              buf->Release();
+              sample->Release();
+              continue;
+            }
             sendAudio(ms(ts), arate, ach, abits, p, len);
             audioPackets++;
             buf->Unlock();

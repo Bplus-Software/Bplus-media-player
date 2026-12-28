@@ -24,7 +24,7 @@ bool available();
 bool openVideo(const char* codecName, int width, int height);
 // Decodes one compressed packet. Returns true when a picture came out, in which case `nv12`
 // holds width*height*3/2 bytes and `ptsMs` the picture's timestamp when the container gave one.
-bool decodeVideo(const uint8_t* data, size_t size, int64_t ptsMs, std::vector<uint8_t>& nv12, int64_t& outPtsMs);
+bool decodeVideo(const uint8_t* data, size_t size, int64_t ptsMs, std::vector<uint8_t>& nv12, int64_t& outPtsMs, int& outW, int& outH);
 void closeVideo();
 
 // ---- audio ---------------------------------------------------------------------------------
