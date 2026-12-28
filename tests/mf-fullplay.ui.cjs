@@ -28,11 +28,12 @@ app.once('browser-window-created', (_e, win) => {
       assert.ok(total > 7000, 'the fixture is the two-hour film, got ' + total);
 
       const started = Date.now();
-      let lastLog = 0, maxLag = 0, samples = 0;
+      let lastLog = 0, maxLag = 0, samples = 0, lastTime = 0;
       for (;;) {
         await sleep(15000);
         const s = await j(`(() => ({ t: +player.currentTime.toFixed(2), ended: player.ended, paused: player.paused, ready: player.readyState }))()`);
         const wall = (Date.now() - started) / 1000;
+        if (!s.ended) lastTime = s.t;
         const lag = Math.abs(s.t - wall);
         if (lag > maxLag) maxLag = lag;
         samples++;
@@ -42,9 +43,11 @@ app.once('browser-window-created', (_e, win) => {
             heapMB: +(process.memoryUsage().heapUsed / 1048576).toFixed(0) }));
         }
         if (s.ended) {
-          console.log('finished', JSON.stringify({ played: s.t, wall: +wall.toFixed(0), samples, maxLag: +maxLag.toFixed(2),
+          // The sink puts the clock back to zero when a film ends, so the end is judged by the last
+          // time the film was still playing, not by what the clock says afterwards.
+          console.log('finished', JSON.stringify({ played: lastTime, wall: +wall.toFixed(0), samples, maxLag: +maxLag.toFixed(2),
             heapMB: +(process.memoryUsage().heapUsed / 1048576).toFixed(0) }));
-          assert.ok(Math.abs(s.t - total) < 3, 'it reached the end of the film, got ' + s.t + ' of ' + total);
+          assert.ok(lastTime > total - 30, 'it played to the end of the film, last playing second ' + lastTime + ' of ' + total);
           assert.ok(maxLag < 5, 'the picture stayed with the clock, worst lag ' + maxLag.toFixed(2) + ' s');
           console.log('PASS: the two-hour film played from the first frame to its natural end');
           app.exit(0);
