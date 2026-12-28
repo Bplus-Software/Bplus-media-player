@@ -105,6 +105,16 @@ jobs:
           Copy-Item native\*.dll edition\native\ -Force
           npx electron tests/edition-switch.ui.cjs
 
+      # The installer is assembled from exactly this helper, so the build hands it back.
+      - name: Keep the helper and its decoders
+        uses: actions/upload-artifact@v4
+        with:
+          name: mfstream-helper
+          path: |
+            native/mfstream.exe
+            native/*.dll
+          if-no-files-found: error
+
       - name: Collect the frames
         if: always()
         uses: actions/upload-artifact@v4
