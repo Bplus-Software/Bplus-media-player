@@ -15,7 +15,11 @@ const CASES = [
   ['TS   H.264 + AAC', 'h264-aac.ts', null],
   ['MP4  H.264 + AC3', 'h264-ac3.mp4', null],
   ['MP4  H.264 + DTS', 'h264-dts.mp4', null],
-  ['MP4  H.265 + AAC', 'h265-aac.mp4', null]
+  ['MP4  H.265 + AAC', 'h265-aac.mp4', null],
+  ['MP4  H.264 + E-AC3', 'h264-eac3.mp4', null],
+  ['MPG  MPEG-2 + MP2', 'mpeg2-mp2.mpg', null],
+  ['WEBM VP9 + Opus', 'vp9-opus.webm', null],
+  ['WEBM AV1 + Opus', 'av1-opus.webm', null]
 ];
 
 async function probe(file) {
