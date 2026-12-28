@@ -111,17 +111,40 @@ void closeVideo() {
   if (gVideo) { avcodec_free_context(&gVideo); gVideo = nullptr; }
 }
 
-bool openAudio(const char* codecName, int sampleRate, int channels) {
-  closeAudio();
-  gAudio = openByName(codecName);
-  if (!gAudio) { setError("no such decoder", 0); return false; }
-  gAudioFrame = av_frame_alloc();
-  gAudioPacket = av_packet_alloc();
-  if (!gAudioFrame || !gAudioPacket) { closeAudio(); return false; }
+// Containers mislabel compressed audio often enough (a DTS track tagged as Dolby Digital Plus,
+// say) that the name from the container is a hint, not an answer: if the named decoder cannot
+// produce a frame, the other two are tried on the same packet.
+static const char* gAudioNames[3] = {nullptr, nullptr, nullptr};
+static int gAudioNameCount = 0, gAudioNameIndex = 0;
+
+static bool openAudioAt(int index, int sampleRate, int channels) {
+  if (index < 0 || index >= gAudioNameCount) return false;
+  if (gAudio) { avcodec_free_context(&gAudio); gAudio = nullptr; }
+  if (gSwr) swr_free(&gSwr);
+  gAudio = openByName(gAudioNames[index]);
+  if (!gAudio) return false;
+  gAudioNameIndex = index;
   gAudioRate = sampleRate > 0 ? sampleRate : 48000;
   gAudioChannels = channels > 0 ? channels : 2;
   return true;
 }
+
+bool openAudio(const char* codecName, int sampleRate, int channels) {
+  closeAudio();
+  gAudioNameCount = 0;
+  if (codecName) gAudioNames[gAudioNameCount++] = codecName;
+  const char* others[3] = {"ac3", "eac3", "dca"};
+  for (int i = 0; i < 3; ++i) {
+    if (codecName && strcmp(others[i], codecName) == 0) continue;
+    if (gAudioNameCount < 3) gAudioNames[gAudioNameCount++] = others[i];
+  }
+  if (!gAudioFrame) gAudioFrame = av_frame_alloc();
+  if (!gAudioPacket) gAudioPacket = av_packet_alloc();
+  if (!gAudioFrame || !gAudioPacket) { setError("no frame or packet", 0); return false; }
+  if (!openAudioAt(0, sampleRate, channels)) { setError("no such decoder", 0); return false; }
+  return true;
+}
+
 
 void audioFormat(int& rate, int& channels) { rate = gAudioRate; channels = gAudioChannels; }
 
@@ -138,9 +161,23 @@ bool decodeAudio(const uint8_t* data, size_t size, int64_t ptsMs, std::vector<ui
     if (off && off < size) { pkt = data + off; pktSize = size - off; }
   }
   int rc = sendPacket(gAudio, gAudioPacket, pkt, pktSize, ptsMs);
-  if (rc < 0) { setError("send", rc); return false; }
-  rc = avcodec_receive_frame(gAudio, gAudioFrame);
-  if (rc < 0) { setError("receive", rc); return false; }
+  if (rc < 0) { setError("send", rc); rc = -1; }
+  else {
+    rc = avcodec_receive_frame(gAudio, gAudioFrame);
+    if (rc < 0) setError("receive", rc);
+  }
+  if (rc < 0) {
+    // Wrong decoder for this stream: try the next candidate on the same packet.
+    while (gAudioNameIndex + 1 < gAudioNameCount) {
+      int nextIndex = gAudioNameIndex + 1;
+      int rate = gAudioRate, ch = gAudioChannels;
+      if (!openAudioAt(nextIndex, rate, ch)) continue;
+      rc = sendPacket(gAudio, gAudioPacket, pkt, pktSize, ptsMs);
+      if (rc >= 0 && avcodec_receive_frame(gAudio, gAudioFrame) >= 0) break;
+      rc = -1;
+    }
+    if (rc < 0) return false;
+  }
 
   if (!gSwr) {
     AVChannelLayout in, out;

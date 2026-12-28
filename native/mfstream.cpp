@@ -63,27 +63,20 @@ static void sendAudio(unsigned int pts, unsigned short rate, unsigned short ch, 
   header(3); w32(pts); w16(rate); w16(ch); w16(bits); w32(len); writeAll(d, len);
 }
 
-// Formats Windows itself may have no decoder for. The subtype is what the file
-// actually carries; each one maps to a decoder in the bundled fallback library.
-static const GUID kAV1 = {0x31305641, 0x0000, 0x0010, {0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71}};
-static const GUID kHEVC = {0x43564548, 0x0000, 0x0010, {0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71}};
-static const GUID kHEVCES = {0x53564548, 0x0000, 0x0010, {0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71}};
-static const GUID kMPEG2 = {0x00000050, 0x0000, 0x0010, {0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71}};
-static const GUID kMPEG1 = {0x00000032, 0x0000, 0x0010, {0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71}};
-static const GUID kVP90 = {0x30395056, 0x0000, 0x0010, {0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71}};
-static const GUID kAC3 = {0x00002000, 0x0000, 0x0010, {0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71}};
-static const GUID kEAC3 = {0x00002001, 0x0000, 0x0010, {0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71}};
-static const GUID kDTS = {0x00002008, 0x0000, 0x0010, {0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71}};
+// Formats Windows itself may have no decoder for. Media Foundation names the same format in more
+// than one way (the DirectShow-derived GUIDs and the newer FOURCC ones), so the first word of the
+// GUID decides the family and the rest is left alone.
+static bool family(const GUID& g, unsigned long d1) { return g.Data1 == d1; }
 
 static const char* fallbackNameFor(const GUID& g) {
-  if (g == kHEVC || g == kHEVCES) return "hevc";
-  if (g == kMPEG2) return "mpeg2video";
-  if (g == kMPEG1) return "mpeg1video";
-  if (g == kVP90) return "vp9";
-  if (g == kAV1) return "av1";
-  if (g == kAC3) return "ac3";
-  if (g == kEAC3) return "eac3";
-  if (g == kDTS) return "dca";
+  if (family(g, 0x43564548) || family(g, 0x53564548)) return "hevc";   // 'HEVC', 'HEVS'
+  if (family(g, 0x00000050) || family(g, 0xe06d8026)) return "mpeg2video";  // MFVideoFormat_MPEG2
+  if (family(g, 0x00000032)) return "mpeg1video";
+  if (family(g, 0x30395056)) return "vp9";                             // 'VP90'
+  if (family(g, 0x31305641)) return "av1";                             // 'AV01'
+  if (family(g, 0x00002000) || family(g, 0xe06d802c)) return "ac3";     // MFAudioFormat_Dolby_AC3
+  if (family(g, 0x00002001) || family(g, 0xa7fb87af)) return "eac3";    // Dolby Digital Plus
+  if (family(g, 0x00002008) || family(g, 0xe06d8034)) return "dca";     // DTS
   return nullptr;
 }
 
