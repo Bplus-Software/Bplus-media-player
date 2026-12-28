@@ -286,7 +286,7 @@ async function playAt(i, forcePlay=false, noPlay=false) {
    if(serial!==playbackSerial)return;
    if(sub)setSubtitle(sub,true);else clearSubtitle();
    if(window.BPLUS_X)BPLUS_X.afterLoad(item,serial,!!sub);
-  }catch(error){if(serial!==playbackSerial||String(error).includes('CANCELED'))return;prep.hidden=false;prep.querySelector('strong').textContent=mediaFailure(String(error).split(':').pop().trim());prep.querySelector('span').textContent=item.name;setPlayingUI(false);}
+  }catch(error){if(serial!==playbackSerial||String(error).includes('CANCELED'))return;prep.hidden=false;prep.querySelector('button').textContent=L('إلغاء','Cancel');prep.querySelector('strong').textContent=mediaFailure(String(error).split(':').pop().trim());prep.querySelector('span').textContent=item.name;setPlayingUI(false);}
 }
 
 function next() { const i = nextIndex(); if (i < playlist.length) playAt(i); }
@@ -1848,5 +1848,5 @@ async function sidecarFallback(){
   if(serial!==playbackSerial)return;
   if(t>0)player.currentTime=t;
   if(was)await player.play();
- }catch(error){if(serial!==playbackSerial||String(error).includes('CANCELED'))return;prep.hidden=false;prep.querySelector('strong').textContent=mediaFailure(String(error).split(':').pop().trim());prep.querySelector('span').textContent=item.name;}
+ }catch(error){if(serial!==playbackSerial||String(error).includes('CANCELED'))return;prep.hidden=false;prep.querySelector('button').textContent=L('إلغاء','Cancel');prep.querySelector('strong').textContent=mediaFailure(String(error).split(':').pop().trim());prep.querySelector('span').textContent=item.name;}
 }
