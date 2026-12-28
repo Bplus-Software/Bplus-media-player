@@ -18,24 +18,11 @@ jobs:
       - name: Toolchain
         uses: ilammy/msvc-dev-cmd@v1
 
-      # The fallback decoder: FFmpeg built as LGPL, dynamically linked, used only for the streams
-      # Windows has no decoder for (AC3, E-AC3, DTS, HEVC, MPEG-2, VP9, AV1). Pinned to one dated
-      # build so the binary that ships is the one that was tested, not whatever "latest" is today.
-      - name: LGPL FFmpeg for the fallback decoder
-        shell: pwsh
-        run: |
-          $url = 'https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-12-27-12-42/ffmpeg-n8.1.4-49-gaa9f7a5289-win64-lgpl-shared-8.1.zip'
-          Invoke-WebRequest -Uri $url -OutFile ffmpeg-lgpl.zip
-          Expand-Archive ffmpeg-lgpl.zip -DestinationPath ffmpeg-lgpl
-          $root = (Get-ChildItem ffmpeg-lgpl -Directory | Select-Object -First 1).FullName
-          "BPLUS_FFMPEG=$root" | Out-File -FilePath $env:GITHUB_ENV -Append
-          Get-ChildItem "$root\bin" | Select-Object Name, Length
-
       - name: Build mfstream.exe
         shell: cmd
         run: |
           cd native
-          cl /nologo /EHsc /std:c++17 /W3 /D_CRT_SECURE_NO_WARNINGS /I "%BPLUS_FFMPEG%\include" mfstream.cpp /Fe:mfstream.exe /link /LIBPATH:"%BPLUS_FFMPEG%\lib" mfplat.lib mfreadwrite.lib mfuuid.lib ole32.lib
+          cl /nologo /EHsc /std:c++17 /W3 /D_CRT_SECURE_NO_WARNINGS mfstream.cpp /Fe:mfstream.exe /link mfplat.lib mfreadwrite.lib mfuuid.lib ole32.lib
           if errorlevel 1 exit /b 1
           dir mfstream.exe
 
