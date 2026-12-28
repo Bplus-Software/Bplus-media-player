@@ -69,6 +69,7 @@ static const GUID kAV1 = {0x31305641, 0x0000, 0x0010, {0x80, 0x00, 0x00, 0xAA, 0
 static const GUID kHEVC = {0x43564548, 0x0000, 0x0010, {0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71}};
 static const GUID kHEVCES = {0x53564548, 0x0000, 0x0010, {0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71}};
 static const GUID kMPEG2 = {0x00000050, 0x0000, 0x0010, {0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71}};
+static const GUID kMPEG1 = {0x00000032, 0x0000, 0x0010, {0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71}};
 static const GUID kVP90 = {0x30395056, 0x0000, 0x0010, {0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71}};
 static const GUID kAC3 = {0x00002000, 0x0000, 0x0010, {0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71}};
 static const GUID kEAC3 = {0x00002001, 0x0000, 0x0010, {0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71}};
@@ -77,6 +78,7 @@ static const GUID kDTS = {0x00002008, 0x0000, 0x0010, {0x80, 0x00, 0x00, 0xAA, 0
 static const char* fallbackNameFor(const GUID& g) {
   if (g == kHEVC || g == kHEVCES) return "hevc";
   if (g == kMPEG2) return "mpeg2video";
+  if (g == kMPEG1) return "mpeg1video";
   if (g == kVP90) return "vp9";
   if (g == kAV1) return "av1";
   if (g == kAC3) return "ac3";
@@ -181,6 +183,11 @@ int main(int argc, char** argv) {
       if (fbVideoName && w && h) {
         vw = (unsigned short)w; vh = (unsigned short)h;
         haveVideo = fbVideo = fb::openVideo(fbVideoName, (int)w, (int)h);
+        if (fbVideo) logj("{\"fbVideoOpen\":\"%s\",\"w\":%u,\"h\":%u}", fbVideoName, (unsigned)w, (unsigned)h);
+        else logj("{\"fbVideoOpen\":\"fail\",\"why\":\"%s\"}", fb::lastError());
+      } else {
+        logj("{\"fbVideoSubtype\":\"%08lx-%04x-%04x\",\"size\":%ux%u}",
+             (unsigned long)sub.Data1, (unsigned)sub.Data2, (unsigned)sub.Data3, (unsigned)w, (unsigned)h);
       }
       nat->Release();
     }
@@ -217,9 +224,20 @@ int main(int argc, char** argv) {
       UINT32 r = 0, c = 0;
       nat->GetUINT32(MF_MT_AUDIO_SAMPLES_PER_SECOND, &r);
       nat->GetUINT32(MF_MT_AUDIO_NUM_CHANNELS, &c);
-      if (name && r && c) {
-        arate = (unsigned short)r; ach = (unsigned short)c; abits = 16;
-        haveAudio = fbAudio = fb::openAudio(name, (int)r, (int)c);
+      if (name) {
+        arate = (unsigned short)(r ? r : 48000); ach = (unsigned short)(c ? c : 2); abits = 16;
+        haveAudio = fbAudio = fb::openAudio(name, (int)arate, (int)ach);
+        if (fbAudio) {
+          int rr = 0, cc = 0;
+          fb::audioFormat(rr, cc);
+          if (rr > 0 && cc > 0) { arate = (unsigned short)rr; ach = (unsigned short)cc; }
+          logj("{\"fbAudioOpen\":\"%s\",\"rate\":%u,\"ch\":%u}", name, (unsigned)arate, (unsigned)ach);
+        } else {
+          logj("{\"fbAudioOpen\":\"fail\",\"why\":\"%s\"}", fb::lastError());
+        }
+      } else {
+        logj("{\"fbAudioSubtype\":\"%08lx-%04x-%04x\",\"rate\":%u,\"ch\":%u}",
+             (unsigned long)sub.Data1, (unsigned)sub.Data2, (unsigned)sub.Data3, (unsigned)r, (unsigned)c);
       }
       nat->Release();
     }
@@ -330,6 +348,8 @@ int main(int argc, char** argv) {
               if (fb::decodeAudio(p, (size_t)len, ms(ts), pcm, outPts) && !pcm.empty()) {
                 sendAudio((unsigned int)outPts, arate, ach, abits, pcm.data(), (unsigned int)pcm.size());
                 audioPackets++;
+              } else if (audioPackets < 2) {
+                logj("{\"fbAudioPkt\":%lu,\"why\":\"%s\"}", (unsigned long)len, fb::lastError());
               }
               buf->Unlock();
               buf->Release();

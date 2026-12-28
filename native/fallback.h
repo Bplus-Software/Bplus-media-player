@@ -18,6 +18,10 @@ namespace fb {
 // false and Windows had no decoder either.
 bool available();
 
+// Why the last call failed, for the log. Never null, never empty.
+const char* lastError();
+void clearError();
+
 // ---- video ---------------------------------------------------------------------------------
 // Opens a video decoder for a compressed stream. codecName is FFmpeg's decoder name ("hevc",
 // "mpeg2video", "vp9", "av1"); width/height come from the container.
@@ -30,6 +34,8 @@ void closeVideo();
 // ---- audio ---------------------------------------------------------------------------------
 // Opens an audio decoder for a compressed stream ("ac3", "eac3", "dca").
 bool openAudio(const char* codecName, int sampleRate, int channels);
+// The decoder's own output format, known once it is open; 0 until then.
+void audioFormat(int& rate, int& channels);
 // Decodes one compressed packet into interleaved signed 16-bit PCM.
 bool decodeAudio(const uint8_t* data, size_t size, int64_t ptsMs, std::vector<uint8_t>& pcm, int64_t& outPtsMs);
 void closeAudio();

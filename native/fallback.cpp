@@ -9,6 +9,7 @@
 
 extern "C" {
 #include <libavcodec/avcodec.h>
+#include <libavutil/error.h>
 #include <libswresample/swresample.h>
 }
 
@@ -34,12 +35,14 @@ AVCodecContext* openByName(const char* name) {
   return ctx;
 }
 
-bool sendPacket(AVCodecContext* ctx, AVPacket* pkt, const uint8_t* data, size_t size, int64_t ptsMs) {
+// Returns the FFmpeg result code: 0 or positive when the packet was taken, negative on failure.
+int sendPacket(AVCodecContext* ctx, AVPacket* pkt, const uint8_t* data, size_t size, int64_t ptsMs) {
   av_packet_unref(pkt);
-  if (av_new_packet(pkt, (int)size) < 0) return false;
+  int rc = av_new_packet(pkt, (int)size);
+  if (rc < 0) return rc;
   memcpy(pkt->data, data, size);
   pkt->pts = ptsMs;
-  return avcodec_send_packet(ctx, pkt) >= 0;
+  return avcodec_send_packet(ctx, pkt);
 }
 
 // Planar YUV 4:2:0 -> NV12 (Y plane, then interleaved UV). Covers the 8-bit formats these decoders
@@ -65,6 +68,15 @@ bool yuvToNv12(const AVFrame* f, std::vector<uint8_t>& out) {
 } // namespace
 
 namespace fb {
+static char gError[256] = "none";
+const char* lastError() { return gError; }
+void clearError() { snprintf(gError, sizeof(gError), "none"); }
+static void setError(const char* what, int code) {
+  char buf[128] = {0};
+  if (code != 0) av_strerror(code, buf, sizeof(buf));
+  snprintf(gError, sizeof(gError), "%s%s%s", what, code ? ": " : "", buf);
+}
+
 
 bool available() { return avcodec_find_decoder_by_name("hevc") != nullptr; }
 
@@ -81,7 +93,8 @@ bool openVideo(const char* codecName, int width, int height) {
 
 bool decodeVideo(const uint8_t* data, size_t size, int64_t ptsMs, std::vector<uint8_t>& nv12, int64_t& outPtsMs, int& outW, int& outH) {
   if (!gVideo || !gVideoFrame || !gVideoPacket) return false;
-  if (!sendPacket(gVideo, gVideoPacket, data, size, ptsMs)) return false;
+  int vrc = sendPacket(gVideo, gVideoPacket, data, size, ptsMs);
+  if (vrc < 0) { setError("send", vrc); return false; }
   if (avcodec_receive_frame(gVideo, gVideoFrame) < 0) return false;
   const bool ok = yuvToNv12(gVideoFrame, nv12);
   if (ok) {
@@ -101,7 +114,7 @@ void closeVideo() {
 bool openAudio(const char* codecName, int sampleRate, int channels) {
   closeAudio();
   gAudio = openByName(codecName);
-  if (!gAudio) return false;
+  if (!gAudio) { setError("no such decoder", 0); return false; }
   gAudioFrame = av_frame_alloc();
   gAudioPacket = av_packet_alloc();
   if (!gAudioFrame || !gAudioPacket) { closeAudio(); return false; }
@@ -110,10 +123,24 @@ bool openAudio(const char* codecName, int sampleRate, int channels) {
   return true;
 }
 
+void audioFormat(int& rate, int& channels) { rate = gAudioRate; channels = gAudioChannels; }
+
 bool decodeAudio(const uint8_t* data, size_t size, int64_t ptsMs, std::vector<uint8_t>& pcm, int64_t& outPtsMs) {
-  if (!gAudio || !gAudioFrame || !gAudioPacket) return false;
-  if (!sendPacket(gAudio, gAudioPacket, data, size, ptsMs)) return false;
-  if (avcodec_receive_frame(gAudio, gAudioFrame) < 0) return false;
+  if (!gAudio || !gAudioFrame || !gAudioPacket) { setError("audio decoder not open", 0); return false; }
+  // Media Foundation hands AC3 out in its SPDIF wrapper: an 8-byte IEC 61937 header, then the
+  // Dolby frame. The decoder wants the frame itself.
+  const uint8_t* pkt = data; size_t pktSize = size;
+  if (size > 8 && data[0] == 0x72 && data[1] == 0xF8 && !(data[2] == 0x0B && data[3] == 0x77)) {
+    size_t off = 0;
+    for (size_t i = 0; i + 1 < size && i < 16; i += 2) {
+      if (data[i] == 0x0B && data[i + 1] == 0x77) { off = i; break; }
+    }
+    if (off && off < size) { pkt = data + off; pktSize = size - off; }
+  }
+  int rc = sendPacket(gAudio, gAudioPacket, pkt, pktSize, ptsMs);
+  if (rc < 0) { setError("send", rc); return false; }
+  rc = avcodec_receive_frame(gAudio, gAudioFrame);
+  if (rc < 0) { setError("receive", rc); return false; }
 
   if (!gSwr) {
     AVChannelLayout in, out;

@@ -37,7 +37,7 @@ async function probe(file) {
   const video = packets.filter((p) => p.kind === 'video').length;
   const audio = packets.filter((p) => p.kind === 'audio').length;
   const error = packets.find((p) => p.kind === 'error');
-  return { info: info ? info.info : null, video, audio, error: error ? error.message : null };
+  return { info: info ? info.info : null, video, audio, error: error ? error.message : null, stderr };
 }
 
 (async () => {
@@ -46,6 +46,9 @@ async function probe(file) {
     const r = await probe(path.join(dir, name));
     const verdict = r.info && r.video > 0 ? 'plays' : (r.error ? 'refused: ' + r.error : 'no frames');
     rows.push({ label, verdict, video: r.video, audio: r.audio, audioInfo: r.info && r.info.audio ? r.info.audio.rate + '/' + r.info.audio.channels + 'ch' : 'none' });
+    // The helper says which decoder served each stream, and why a fallback did not open.
+    const fbLines = (r.stderr || '').split('\n').filter((l) => /\"fb|fallback/.test(l)).slice(0, 6);
+    if (fbLines.length) console.log('  helper', label, '->', fbLines.join(' | '));
     if (mustWork) assert.ok(r.video > 0, label + ' must play: ' + JSON.stringify(r));
   }
   console.log('codec matrix');
