@@ -33,9 +33,12 @@ app.once('browser-window-created', (_e, win) => {
         await sleep(15000);
         const s = await j(`(() => ({ t: +player.currentTime.toFixed(2), ended: player.ended, paused: player.paused, ready: player.readyState }))()`);
         const wall = (Date.now() - started) / 1000;
-        if (!s.ended) lastTime = s.t;
-        const lag = Math.abs(s.t - wall);
-        if (lag > maxLag) maxLag = lag;
+        // The end resets the clock to zero, so the last reading is not a lag measurement.
+        if (!s.ended) {
+          lastTime = s.t;
+          const lag = Math.abs(s.t - wall);
+          if (lag > maxLag) maxLag = lag;
+        }
         samples++;
         if (wall - lastLog >= 300) {
           lastLog = wall;
