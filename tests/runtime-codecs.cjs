@@ -59,11 +59,14 @@ app.whenReady().then(async () => {
   console.log('chromium_video', JSON.stringify({ h264, hevc }));
   // The H.264/AAC film decoding here means the runtime's own decoders did it: the app's Windows
   // path is not involved in this window, and hardware decode is off.
-  const ok = h264.w > 0 && h264.t > 0;
-  console.log(ok
-    ? 'RESULT: the shipped runtime carries a working H.264/AAC decoder of its own (this build is not codec-free)'
-    : 'RESULT: the shipped runtime could not decode H.264/AAC on its own');
+  // The edition's claim is that the runtime does not decode these itself. So a runtime that
+  // cannot play the film is the pass, and one that can is the finding we must report.
+  const decodes = h264.w > 0 && h264.t > 0;
+  console.log(decodes
+    ? 'RESULT: the shipped runtime decoded H.264/AAC by itself, so the claim needs rewording'
+    : 'RESULT: the shipped runtime could not decode H.264/AAC by itself (error ' + JSON.stringify(h264.error || null) + ')');
+  console.log('hevc:', hevc.w > 0 ? 'decoded by the runtime' : 'no picture from the runtime (' + JSON.stringify(hevc.error || null) + ')');
   await sleep(100);
-  app.exit(ok ? 0 : 3);
+  app.exit(decodes ? 3 : 0);
 });
 setTimeout(() => { console.error('timeout'); app.exit(2); }, 60000).unref();
