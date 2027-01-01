@@ -1,3 +1,14 @@
+/* traced b+ mark (same mask as the title bar) for the 'logo' visualizer */
+const BPLUS_MARK_SRC='data:image/png;base64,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';
+let _markCanvas=null;
+function bplusMarkCanvas(){
+  if(_markCanvas) return _markCanvas;
+  const c=document.createElement('canvas'); c.width=418; c.height=524; c._ready=false;
+  const x=c.getContext('2d'); const im=new Image();
+  const paint=()=>{try{x.clearRect(0,0,418,524);x.globalCompositeOperation='source-over';x.drawImage(im,0,0,418,524);x.globalCompositeOperation='source-in';x.fillStyle='#ffffff';x.fillRect(0,0,418,524);c._ready=true;}catch(e){}};
+  im.onload=paint; im.src=BPLUS_MARK_SRC; if(im.complete)paint();
+  _markCanvas=c; return c;
+}
 const $ = (id) => document.getElementById(id);
 // Bilingual UI strings: Arabic first, English second, chosen by the saved language.
 const kh = (p, d) => { const k = (window.bplusPrefs && window.bplusPrefs[p]) || d; return k.length === 1 ? k.toUpperCase() : k; };
@@ -81,7 +92,7 @@ function renderPlaylist() {
         popItem(c, L('تشغيل', 'Play'), null, () => playAt(i), { icon: 'm-play' });
         popItem(c, L('إزالة من القائمة', 'Remove from list'), 'Del', () => removeAt(i), { icon: 'm-minus' });
         popSep(c);
-        popItem(c, L('حذف الملف (سلة المحذوفات)', 'Delete file (Recycle Bin)'), 'Shift+Del', () => trashAt(i), { icon: 'm-trash' });
+        popItem(c, L('حذف الملف (سلة المحذوفات)', 'Delete file (Recycle Bin)'), 'Shift+Del', () => trashAt(i), { icon: 'm-trash' }).classList.add('file-trash-menu-action');
       });
     };
     plList.appendChild(li);
@@ -136,20 +147,52 @@ function moveItem(i, d) {
   if (plSel === i) plSel = j; else if (plSel === j) plSel = i;
   renderPlaylist();
 }
+const fileTrashDialog = $('file-trash-dialog');
+let fileTrashPending = false;
+function confirmFileTrash(item, en) {
+  const tr = window.BPLUS_I18N;
+  const text = (ar, english) => en ? tr.tr(english) : ar;
+  fileTrashDialog.dir = tr.isRtl(tr.lang) ? 'rtl' : 'ltr';
+  $('file-trash-title').textContent = text('حذف الملف', 'Delete file');
+  const question = $('file-trash-question');
+  const sentence = text('هل تريد نقل «{0}» إلى سلة المحذوفات؟', 'Move "{0}" to the Recycle Bin?');
+  const position = sentence.indexOf('{0}');
+  const name = document.createElement('bdi');
+  name.textContent = item.name;
+  if (position !== -1) question.replaceChildren(sentence.slice(0, position), name, sentence.slice(position + 3));
+  else question.replaceChildren(sentence, ' ', name);
+  $('file-trash-detail').textContent = text('يمكنك استعادة الملف من سلة المحذوفات لاحقًا.', 'You can restore it from the Recycle Bin later.');
+  fileTrashDialog.querySelector('.file-trash-cancel').textContent = text('إلغاء', 'Cancel');
+  fileTrashDialog.querySelector('.file-trash-accept').textContent = text('نقل إلى سلة المحذوفات', 'Move to Recycle Bin');
+  const focusBefore = document.activeElement;
+  fileTrashDialog.returnValue = 'cancel';
+  fileTrashDialog.showModal();
+  fileTrashDialog.querySelector('.file-trash-cancel').focus();
+  return new Promise(resolve => fileTrashDialog.addEventListener('close', () => {
+    if (focusBefore?.isConnected) focusBefore.focus();
+    resolve(fileTrashDialog.returnValue === 'trash');
+  }, { once: true }));
+}
+// Keep the player's shortcuts from acting behind the confirmation.
+fileTrashDialog.addEventListener('keydown', e => {
+  e.stopPropagation();
+  if (e.key === 'Enter' && e.target.matches('button[type=submit]')) {
+    e.preventDefault(); if (!e.repeat) e.target.click();
+  }
+});
 async function trashAt(i) {
-  const item = playlist[i]; if (!item) return;
+  const item = playlist[i]; if (!item || fileTrashPending) return;
   const en = window.BPLUS_SETTINGS && window.BPLUS_SETTINGS.prefs.language === 'en';
   hidePops();
-  const r = await window.bplus.confirmDialog({
-    title: en ? BPLUS_I18N.tr('Delete file') : 'حذف الملف',
-    message: en ? BPLUS_I18N.tr('Move "{0}" to the Recycle Bin?').replace('{0}', item.name) : `نقل "${item.name}" إلى سلة المحذوفات؟`,
-    detail: en ? BPLUS_I18N.tr('You can restore it from the Recycle Bin later.') : 'يمكنك استعادته لاحقًا من سلة المحذوفات.',
-    buttons: en ? [BPLUS_I18N.tr('Move to Recycle Bin'), BPLUS_I18N.tr('Cancel')] : ['نقل إلى سلة المحذوفات', 'إلغاء']
-  });
-  if (r !== 0) return;
-  const res = await window.bplus.trashItem(item.path);
-  if (res && res.ok) { removeAt(i); showOsd(en ? 'Moved to Recycle Bin' : 'تم النقل إلى سلة المحذوفات'); }
-  else showOsd(en ? 'Could not delete the file' : 'تعذر حذف الملف');
+  fileTrashPending = true;
+  try {
+    if (!await confirmFileTrash(item, en)) return;
+    const res = await window.bplus.trashItem(item.path);
+    if (res && res.ok) {
+      const actualIndex = playlist.indexOf(item); if (actualIndex >= 0) removeAt(actualIndex);
+      showOsd(en ? 'Moved to Recycle Bin' : 'تم النقل إلى سلة المحذوفات');
+    } else showOsd(en ? 'Could not delete the file' : 'تعذر حذف الملف');
+  } finally { fileTrashPending = false; }
 }
 function sortPlaylist() {
   const P = (window.BPLUS_SETTINGS && window.BPLUS_SETTINGS.prefs) || {};
@@ -193,7 +236,7 @@ function prepReason(x){if(!x)return '';const en=window.bplusPrefs?.language==='e
   if(x.kind==='video10')return en?'Why: this video format (10-bit or 4:2:2) cannot be shown directly, so it is converted.':'السبب: صيغة الفيديو (\u206610\u2069 بت أو \u20664:2:2\u2069) لا تُعرض مباشرة، لذلك تُحوَّل.';
   if(x.kind==='track')return en?'Why: audio track '+x.n+' was chosen, which needs a prepared copy.':'السبب: اخترت المسار الصوتي '+x.n+'، ويحتاج نسخة مجهّزة.';
   return en?'Why: the file did not play directly, so it is converted.':'السبب: تعذّر تشغيل الملف مباشرة، لذلك يُحوَّل.';}
-function mediaFailure(code){const en=window.bplusPrefs?.language==='en';const messages={ENGINE_MISSING:en?'Offline decoder is missing. Reinstall B+.':'محرك التشغيل غير موجود. أعد تثبيت B+.',DISK_FULL:en?'Not enough free disk space for preparation.':'المساحة غير كافية لتجهيز الملف.',NO_READABLE_STREAM:en?'No readable media stream. The file may be damaged or protected.':'تعذر قراءة الوسائط. قد يكون الملف تالفًا أو محميًا.',CONVERSION_FAILED:en?'This file could not be prepared. The codec may be unsupported, damaged or protected.':'تعذر تجهيز الملف. قد يكون الترميز غير مدعوم أو الملف تالفًا أو محميًا.'};return messages[code]||(en?'Could not open this media file.':'تعذر فتح ملف الوسائط.');}
+function mediaFailure(code){const en=window.bplusPrefs?.language==='en';const messages={ENGINE_MISSING:en?'Offline decoder is missing. Reinstall ⁦B+⁩.':'محرك التشغيل غير موجود. أعد تثبيت ⁦B+⁩.',DISK_FULL:en?'Not enough free disk space for preparation.':'المساحة غير كافية لتجهيز الملف.',NO_READABLE_STREAM:en?'No readable media stream. The file may be damaged or protected.':'تعذر قراءة الوسائط. قد يكون الملف تالفًا أو محميًا.',CONVERSION_FAILED:en?'This file could not be prepared. The codec may be unsupported, damaged or protected.':'تعذر تجهيز الملف. قد يكون الترميز غير مدعوم أو الملف تالفًا أو محميًا.'};return messages[code]||(en?'Could not open this media file.':'تعذر فتح ملف الوسائط.');}
 async function playAt(i, forcePlay=false, noPlay=false) {
   if (i < 0 || i >= playlist.length) return;
   savePosition();const serial=++playbackSerial;
@@ -266,11 +309,15 @@ let lastTitle = '';
 function setTitles(name) {
   lastTitle = name || '';
   const P = window.bplusPrefs || {};
-  const app = 'B+ Media Player';
+  const app = '⁦B+⁩ Media Player';
   const pillOff = P.titleMode === 'hidden';
-  titleLabel.textContent = pillOff ? '' : lastTitle;
+  // A file name may mix Arabic and Latin ("جولة المدينة.mp4"): isolate it so each part keeps its own
+  // direction instead of the whole line being reordered around the extension.
+  const shown = lastTitle ? '\u2068' + lastTitle + '\u2069' : '';
+  // The text stays in the pill while it is hidden, so the empty strip still answers a right-click there.
+  titleLabel.textContent = shown;
   titleLabel.classList.toggle('title-off', pillOff);
-  tbTitle.textContent = !lastTitle ? app : P.topTitle === 'app' ? app : lastTitle + '  |  ' + app;
+  tbTitle.textContent = !lastTitle ? app : P.topTitle === 'app' ? app : shown + '  |  ' + app;
 }
 /* Nothing loaded: back to the empty-state screen (logo, app name at the top, no audio visual). */
 function showIdle() { dropHint.classList.remove('hidden'); audioViz.hidden = true; setTitles(''); }
@@ -354,18 +401,25 @@ setInterval(() => {
   document.body.classList.toggle('bar-auto', on); syncAutoHideBtn();
   if (!on) document.body.classList.remove('bar-idle');
 }, 400);
-const bAutoHide = $('b-autohide');
+const bAutoHide = $('tb-autohide');   // optional top-bar button since 1.0.47; its old bottom-bar spot is the mini-window button
 function syncAutoHideBtn() {
+  if (!bAutoHide) return;
   const on = !!window.bplusPrefs?.autoHideBar;
   bAutoHide.classList.toggle('on', on); bAutoHide.classList.toggle('off', !on);
   bAutoHide.title = on ? L('إخفاء الشريطين العلوي والسفلي تلقائيًا أثناء التشغيل: تشغيل', 'Auto-hide the top and bottom bars while playing: on') : L('إخفاء الشريطين العلوي والسفلي تلقائيًا أثناء التشغيل: إيقاف', 'Auto-hide the top and bottom bars while playing: off');
 }
-bAutoHide.addEventListener('click', () => {
+bAutoHide && bAutoHide.addEventListener('click', () => {
   window.bplusPrefs.autoHideBar = !window.bplusPrefs.autoHideBar;
   window.BPLUS_SETTINGS?.save?.();
   syncAutoHideBtn(); curWake();
   showOsd(window.bplusPrefs.autoHideBar ? L('إخفاء الشريطين تلقائيًا: تشغيل', 'Auto-hide bars: on') : L('إخفاء الشريطين تلقائيًا: إيقاف', 'Auto-hide bars: off'));
 });
+/* Mini window: its button lives in the bottom bar where the auto-hide button used to be,
+   and a labelled button at the bottom right of the mini window goes back to the normal one. */
+const bMini = $('b-mini');
+if (bMini) bMini.addEventListener('click', () => { if (window.BPLUS_X) BPLUS_X.toggleMini(); });
+const miniBack = $('mini-back');
+if (miniBack) miniBack.addEventListener('click', () => { if (window.BPLUS_X && BPLUS_X.mini) BPLUS_X.toggleMini(); });
 document.addEventListener('mousemove', curWake);
 document.addEventListener('mousedown', curWake);
 player.addEventListener('play', curWake);
@@ -376,12 +430,19 @@ player.addEventListener('ended', curWake);
 /* ---------- Snapshot ---------- */
 
 function takeSnapshot() {
-  if (!player.src || !player.videoWidth) { showOsd(L('لا يوجد فيديو', 'No video')); return; }
+  const item = playlist[current];
+  if (!item || !player.src || !player.videoWidth || player.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+    showOsd(L('لا يوجد فيديو', 'No video')); return;
+  }
+  if (player.seeking) { showOsd(L('انتظر اكتمال الانتقال في الفيديو', 'Wait for the video to finish seeking')); return; }
+  // Capture the original playlist name and the playback clock before drawing the frame.
+  const sourceName = item.name;
+  const playbackSeconds = player.currentTime;
   const c = document.createElement('canvas');
   c.width = player.videoWidth;
   c.height = player.videoHeight;
   c.getContext('2d').drawImage(player, 0, 0);
-  window.bplus.saveSnapshot(c.toDataURL('image/png'));
+  window.bplus.saveSnapshot(c.toDataURL('image/png'), sourceName, playbackSeconds);
   showOsd(L('حفظ اللقطة...', 'Saving snapshot...'));
 }
 
@@ -668,7 +729,7 @@ function startViz(style) {
       }
       g2.globalAlpha = 1;
     } else if (style === 'logo') {
-      // B+ Logo: the B+ mark in the centre with rays bursting outward around it.
+      // ⁦B+⁩ Logo: the ⁦B+⁩ mark in the centre with rays bursting outward around it.
       const cx = W / 2, cy = mid;
       const maxR = Math.min(W, H) * 0.40;
       let lvl = 0; for (let i = 0; i < N; i++) lvl += sm[i]; lvl /= N;
@@ -692,12 +753,11 @@ function startViz(style) {
         g2.beginPath(); g2.moveTo(cx + dx * s.r, cy + dy * s.r); g2.lineTo(cx + dx * (s.r + s.len), cy + dy * (s.r + s.len)); g2.stroke();
       }
       g2.lineCap = 'butt';
-      // B+ mark at the centre, pulsing gently with the overall level
+      // ⁦B+⁩ mark at the centre, pulsing gently with the overall level
       const fs = maxR * 0.34 * (1 + lvl * 0.06);
       g2.globalAlpha = fade * (0.55 + 0.45 * Math.min(1, lvl * 1.6));
-      g2.font = `700 ${fs}px Cairo, 'Segoe UI', sans-serif`;
-      g2.textAlign = 'center'; g2.textBaseline = 'middle';
-      g2.fillText('B+', cx, cy + fs * 0.04);
+      const mc = bplusMarkCanvas();
+      if (mc._ready) { const mw = fs * 0.80; g2.drawImage(mc, cx - mw / 2, cy - fs / 2, mw, fs); }
       g2.globalAlpha = 1;
     }
   }
@@ -854,9 +914,11 @@ function setPlayingUI(playing) {
 
 function updateSeekUI() {
   const pct = isFinite(player.duration) && player.duration > 0 ? (player.currentTime / player.duration) * 100 : 0;
-  seekFill.style.width = pct + '%';
-  seekThumb.style.left = pct + '%';
-  if (!seeking && isFinite(player.duration)) seek.value = Math.round((player.currentTime / player.duration) * 1000);
+  if (!seeking) {
+    seekFill.style.width = pct + '%';
+    seekThumb.style.left = pct + '%';
+    if (isFinite(player.duration)) seek.value = Math.round((player.currentTime / player.duration) * 1000);
+  }
   tCur.textContent = fmt(player.currentTime);
 }
 
@@ -886,6 +948,39 @@ player.addEventListener('ended', () => {
 });
 player.addEventListener('timeupdate', updateSeekUI);
 
+/* Collect fast relative jumps before asking the decoder to seek. Preserve the
+   user's net distance; an absolute scrub supersedes an older pending jump. */
+let queuedSeek = null, seekTimer = 0, seekBurstAt = 0;
+function clearQueuedSeek() {
+  clearTimeout(seekTimer);
+  seekTimer = 0; queuedSeek = null; seekBurstAt = 0;
+}
+function flushQueuedSeek() {
+  if (queuedSeek === null) return;
+  if (player.seeking && performance.now() - seekBurstAt < 450) {
+    seekTimer = setTimeout(flushQueuedSeek, 35);
+    return;
+  }
+  const to = queuedSeek;
+  clearQueuedSeek();
+  if (Number.isFinite(player.duration) && player.duration > 0 && Math.abs(player.currentTime - to) > 0.005) {
+    suspendSeekPreview();
+    player.currentTime = to;
+  }
+}
+function queuePlaybackSeek(value, relative = false) {
+  const duration = player.duration;
+  if (!Number.isFinite(duration) || duration <= 0 || !Number.isFinite(value)) return;
+  const now = performance.now();
+  if (queuedSeek === null) seekBurstAt = now;
+  const origin = queuedSeek ?? player.currentTime;
+  queuedSeek = Math.max(0, Math.min(duration, relative ? origin + value : value));
+  clearTimeout(seekTimer);
+  if (relative) seekTimer = setTimeout(flushQueuedSeek, Math.min(65, Math.max(0, 155 - (now - seekBurstAt))));
+  else flushQueuedSeek();
+}
+for (const ev of ['emptied', 'loadstart', 'error']) player.addEventListener(ev, () => { seeking = false; pointerScrubbing = false; clearQueuedSeek(); });
+
 /* ---------- Seek hover thumbnail (video only, offline) ---------- */
 const seekTip = $('seek-tip');
 const tipCanvas = $('seek-tip-canvas');
@@ -911,14 +1006,30 @@ function thumbDetach() {
 }
 player.addEventListener('loadedmetadata', () => { thumbSrc = ''; thumbVideo.removeAttribute('src'); thumbVideo.load(); hideSeekTip(); });
 function hideSeekTip() { seekTip.hidden = true; tipPending = -1; thumbQueued = -1; clearTimeout(tipTimer); }
+function suspendSeekPreview() {
+  hideSeekTip();
+  clearTimeout(thumbIdle);
+  if (!thumbSrc) return;
+  thumbSrc = ''; thumbBusy = false;
+  thumbVideo.removeAttribute('src'); thumbVideo.load();
+}
+let pointerScrubbing = false;
+seek.addEventListener('pointerdown', (ev) => {
+  if (ev.button !== 0) return;
+  pointerScrubbing = true;
+  clearQueuedSeek();
+  suspendSeekPreview();
+});
+player.addEventListener('seeking', suspendSeekPreview);
+
 function thumbSeekTo(t) {
   if (thumbBusy) { thumbQueued = t; return; }   // never stack seeks on the second decoder
   thumbBusy = true;
   try { thumbVideo.currentTime = t; } catch (e2) { thumbBusy = false; }
 }
 seek.addEventListener('mousemove', (e) => {
-  const dragging = (e.buttons & 1) === 1;   // never decode while the thumb is being dragged
-  if (!window.bplusPrefs || !window.bplusPrefs.thumbPreview || player.videoWidth === 0 || !isFinite(player.duration) || (!dragging && !thumbAttach())) { hideSeekTip(); return; }
+  const dragging = pointerScrubbing || (e.buttons & 1) === 1;   // never decode while the thumb is being dragged
+  if (player.seeking || queuedSeek !== null || !window.bplusPrefs || !window.bplusPrefs.thumbPreview || player.videoWidth === 0 || !isFinite(player.duration) || (!dragging && !thumbAttach())) { hideSeekTip(); return; }
   const r = seek.getBoundingClientRect();
   const frac = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
   tipPending = frac * player.duration;
@@ -929,7 +1040,7 @@ seek.addEventListener('mousemove', (e) => {
   clearTimeout(tipTimer);
   if (dragging) { tipCanvas.style.visibility = 'hidden'; thumbQueued = -1; return; }
   // decode only when the pointer rests, and at most one preview seek per 600 ms
-  tipTimer = setTimeout(() => { lastThumbSeek = Date.now(); thumbSeekTo(tipPending); }, Math.max(350, 600 - (Date.now() - lastThumbSeek)));
+  tipTimer = setTimeout(() => { if (pointerScrubbing || seeking || player.seeking || tipPending < 0) return; lastThumbSeek = Date.now(); thumbSeekTo(tipPending); }, Math.max(350, 600 - (Date.now() - lastThumbSeek)));
 });
 thumbVideo.addEventListener('seeked', () => {
   thumbBusy = false;
@@ -964,14 +1075,16 @@ seek.addEventListener('input', () => {
   seekThumb.style.left = pct + '%';
 });
 function commitSeek() {
-  if (isFinite(player.duration)) player.currentTime = (seek.value / 1000) * player.duration;
+  pointerScrubbing = false;
+  if (!seeking) return;  // Pointer release and the range's change event can both fire.
   seeking = false;
+  queuePlaybackSeek((seek.value / 1000) * player.duration);
 }
 seek.addEventListener('change', commitSeek);
-/* If the drag ends without a 'change' (mouse released outside the window, focus lost), do not leave the bar frozen: commit and resume updating. */
-['pointerup', 'pointercancel'].forEach((ev) => window.addEventListener(ev, () => { if (seeking) commitSeek(); }, true));
-window.addEventListener('blur', () => { if (seeking) commitSeek(); });
-seek.addEventListener('blur', () => { if (seeking) commitSeek(); });
+/* Release outside the window and focus loss still commit the pending value. */
+['pointerup', 'pointercancel'].forEach((ev) => window.addEventListener(ev, commitSeek, true));
+window.addEventListener('blur', commitSeek);
+seek.addEventListener('blur', commitSeek);
 
 function saveVol() { try { localStorage.setItem('bplus-vol', String(vol.value)); localStorage.setItem('bplus-muted', player.muted ? '1' : '0'); } catch (_) {} }
 function updateVolUI() {
@@ -1008,7 +1121,7 @@ bPlay.onclick = togglePlay;
 bigPlay.onclick = togglePlay;
 $('b-next').onclick = next;
 $('b-prev').onclick = prev;
-$('b-stop').onclick = () => { playbackSerial++;window.bplus.cancelPreparation();prep.hidden=true;audioViz.hidden=true;player.pause(); player.currentTime = 0; updateSeekUI(); };
+$('b-stop').onclick = () => { playbackSerial++;window.bplus.cancelPreparation();prep.hidden=true;audioViz.hidden=true;player.pause(); clearQueuedSeek(); player.currentTime = 0; updateSeekUI(); };
 function openSubDlg() {
   const it = playlist[current], pth = it && typeof it.path === 'string' ? it.path : '';
   const i = Math.max(pth.lastIndexOf('/'), pth.lastIndexOf('\\'));
@@ -1089,7 +1202,7 @@ function popItem(container, label, shortcut, fn, opts = {}) {
   }
   const l = document.createElement('span');
   if (/[\u0600-\u06FF]/.test(label) && /[A-Za-z]/.test(label)) {
-    // Latin words inside Arabic text (e.g. B+) keep their own direction
+    // Latin words inside Arabic text (e.g. ⁦B+⁩) keep their own direction
     label.split(/([A-Za-z][A-Za-z0-9+.\-]*)/).forEach((part) => {
       if (/^[A-Za-z]/.test(part)) { const b = document.createElement('span'); b.textContent = part; b.style.cssText = 'direction:ltr;unicode-bidi:isolate;display:inline-block'; l.appendChild(b); }
       else if (part) l.appendChild(document.createTextNode(part));
@@ -1199,7 +1312,7 @@ $('tb-menu').onclick = (ev) => {
     popItem(c, L('ملء الشاشة بدون قوائم', 'Clean fullscreen'), '\u2066' + kh('shortcutFsCycle','Enter') + ' ×2\u2069', togglePureFullscreen, { icon: 'm-clean' });
     popSep(c);
     popItem(c, L('الإعدادات', 'Settings'), null, () => window.BPLUS_SETTINGS && window.BPLUS_SETTINGS.open(), { icon: 'm-gear' });
-    popItem(c, L('حول B+', 'About B+'), null, () => window.dispatchEvent(new Event('bplus-about')), { icon: 'm-info' });
+    popItem(c, L('حول ⁦B+⁩', 'About ⁦B+⁩'), null, () => window.dispatchEvent(new Event('bplus-about')), { icon: 'm-info' });
     popItem(c, L('خروج', 'Exit'), null, () => window.bplus.winClose(), { icon: 'm-exit' });
   });
 };
@@ -1213,7 +1326,7 @@ $('b-set').onclick = (ev) => {
         { checkable: true, checked: i === rateIdx });
     });
     popSep(c);
-    popItem(c, L('حول B+', 'About B+'), null, () => window.dispatchEvent(new Event('bplus-about')), { icon: 'm-info' });
+    popItem(c, L('حول ⁦B+⁩', 'About ⁦B+⁩'), null, () => window.dispatchEvent(new Event('bplus-about')), { icon: 'm-info' });
   });
 };
 
@@ -1268,8 +1381,8 @@ document.addEventListener('keydown', (e) => {
   if (tag === 'INPUT') return;
   switch (e.key) {
     case ' ': e.preventDefault(); togglePlay(); break;
-    case 'ArrowRight': player.currentTime += (window.bplusPrefs?.seekStep || 5); showOsd(iso('+' + (window.bplusPrefs?.seekStep || 5)) + L(' ث', 's')); break;
-    case 'ArrowLeft': player.currentTime -= (window.bplusPrefs?.seekStep || 5); showOsd(iso('-' + (window.bplusPrefs?.seekStep || 5)) + L(' ث', 's')); break;
+    case 'ArrowRight': e.preventDefault(); queuePlaybackSeek(window.bplusPrefs?.seekStep || 5, true); showOsd(iso('+' + (window.bplusPrefs?.seekStep || 5)) + L(' ث', 's')); break;
+    case 'ArrowLeft': e.preventDefault(); queuePlaybackSeek(-(window.bplusPrefs?.seekStep || 5), true); showOsd(iso('-' + (window.bplusPrefs?.seekStep || 5)) + L(' ث', 's')); break;
     case 'ArrowUp': e.preventDefault(); vol.value = Math.min(200, +vol.value + 5); vol.dispatchEvent(new Event('input')); break;
     case 'ArrowDown': e.preventDefault(); vol.value = Math.max(0, +vol.value - 5); vol.dispatchEvent(new Event('input')); break;
     case 'f': case 'F': e.shiftKey ? togglePureFullscreen() : toggleFullscreen(); break;
@@ -1374,7 +1487,7 @@ async function receiveExternal(payload){
 window.bplus.onExternalMedia(receiveExternal);
 window.addEventListener('DOMContentLoaded',async()=>{try{await receiveExternal(await window.bplus.pullLaunch())}catch(e){showOsd(L('تعذر فتح الملف: ','Could not open the file: ')+iso(e.message))}
   try{if(window.BPLUS_X&&playlist.length===0)await BPLUS_X.restore();else if(window.BPLUS_X){BPLUS_X.ready=true}}catch{}
-  // optional: reopen the last played file, paused, when B+ starts without a file
+  // optional: reopen the last played file, paused, when ⁦B+⁩ starts without a file
   try{
     if(window.bplusPrefs?.lastOpenOn&&playlist.length===0){
       const last=JSON.parse(localStorage.getItem('bplus-last')||'null');
@@ -1403,16 +1516,62 @@ window.addEventListener('DOMContentLoaded',async()=>{try{await receiveExternal(a
 function fitTitleLabel() {
   const row = $('btn-row'), lab = titleLabel, left = $('times'), right = $('b-subvis');
   if (!row || !lab) return;
-  lab.classList.remove('fit-hide'); lab.style.left = ''; lab.style.maxWidth = 'none';
-  const nat = lab.offsetWidth;
-  const rr = row.getBoundingClientRect();
-  const l = left.getBoundingClientRect(), r = right.getBoundingClientRect();
-  const gap = r.left - l.right - 28;                 // free room between the time and the SUB button
-  if (gap < 90) { lab.style.maxWidth = ''; lab.classList.add('fit-hide'); return; }
-  // always centered in that free room; "..." only when the name is longer than the room
-  lab.style.maxWidth = Math.min(nat + 2, gap) + 'px';
-  lab.style.left = ((l.right + r.left) / 2 - rr.left) + 'px';
+  lab.classList.remove('fit-hide'); lab.style.left = ''; lab.style.maxWidth = ''; lab.style.width = '';
+  const l = left.getBoundingClientRect();
+  // The CC button's box is wider than its icon (a 36px button holds a 20px glyph), so the eye
+  // measures the gap to the icon, not to the box. Centre the pill on the visible edges and the
+  // two gaps read the same, which is what the fixed geometry alone does not give.
+  const r = (right.querySelector('svg') || right).getBoundingClientRect();
+  const gap = r.left - l.right - 28;                 // free room between the time and the SUB glyph
+  if (gap < 48) { lab.classList.add('fit-hide'); return; }
+  // The pill fills that room at 100%, short name or long; the width slider narrows it, still centred in the room.
+  const w = Math.max(96, Math.round(gap * titleWidthPct() / 100));
+  lab.style.width = w + 'px';
+  lab.style.maxWidth = w + 'px';
+  lab.style.left = ((l.right + r.left) / 2 - row.getBoundingClientRect().left) + 'px';
 }
+window.fitTitleBar = fitTitleLabel;
+/* The pill's width as a percentage of the room it has (35% ... 100%). Kept in the same prefs store as everything else. */
+function titleWidthPct() {
+  const v = Number((window.bplusPrefs || {}).titleWidth);
+  return Number.isFinite(v) && v > 0 ? Math.min(100, Math.max(35, Math.round(v))) : 85;
+}
+/* Width slider inside the pill's right-click menu: the pill narrows while you drag, and the value is saved on release. */
+function popWidthSlider(container) {
+  const P = window.bplusPrefs || {};
+  const wrap = document.createElement('div'); wrap.className = 'pop-range';
+  const head = document.createElement('div'); head.className = 'pop-range-head';
+  const name = document.createElement('span'); name.textContent = L('عرض شريط العنوان', 'Title bar width');
+  const val = document.createElement('output'); val.textContent = titleWidthPct() + '%';
+  const inp = document.createElement('input');
+  inp.type = 'range'; inp.min = '35'; inp.max = '100'; inp.step = '1'; inp.dir = 'ltr';
+  inp.value = String(titleWidthPct()); inp.setAttribute('aria-label', name.textContent);
+  const paint = () => inp.style.setProperty('--p', ((inp.value - 35) / 65 * 100) + '%');
+  paint();
+  const take = () => { P.titleWidth = Number(inp.value); val.textContent = inp.value + '%'; paint(); fitTitleLabel(); };
+  inp.addEventListener('input', take);
+  inp.addEventListener('change', () => { take(); if (window.BPLUS_SETTINGS && window.BPLUS_SETTINGS.save) window.BPLUS_SETTINGS.save(); });
+  // Dragging inside the popover must not count as a click outside it.
+  ['pointerdown', 'mousedown', 'click'].forEach((t) => inp.addEventListener(t, (e) => e.stopPropagation()));
+  head.append(name, val); wrap.append(head, inp); container.appendChild(wrap);
+}
+/* Right-click the bottom title pill: hide it, and right-click the empty strip to bring it back.
+   Same setting as Settings > Appearance, so the two stay in sync. */
+titleLabel.addEventListener('contextmenu', (ev) => {
+  if (!lastTitle) return;
+  ev.preventDefault(); ev.stopPropagation();
+  const hidden = (window.bplusPrefs || {}).titleMode === 'hidden';
+  showPop(ctxMenu, { getBoundingClientRect: () => ({ left: ev.clientX, right: ev.clientX, top: ev.clientY, bottom: ev.clientY }) }, (c) => {
+    popWidthSlider(c);
+    const sep = document.createElement('hr'); sep.className = 'pop-sep'; c.appendChild(sep);
+    popItem(c, hidden ? L('إظهار شريط العنوان', 'Show the title bar') : L('إخفاء شريط العنوان', 'Hide the title bar'), null, () => {
+      window.bplusPrefs.titleMode = hidden ? 'video' : 'hidden';
+      if (window.BPLUS_SETTINGS && window.BPLUS_SETTINGS.save) window.BPLUS_SETTINGS.save();
+      setTitles(lastTitle);
+      showOsd(hidden ? L('تم إظهار اسم الفيديو', 'Video title shown') : L('تم إخفاء اسم الفيديو', 'Video title hidden'));
+    }, { icon: hidden ? 'm-eye' : 'm-minus' });
+  });
+});
 /* Hover on a cut-off file name: scroll it so the whole name shows, then scroll back on leave. */
 (function () {
   let raf = 0, run = 0;
@@ -1584,7 +1743,7 @@ $('pl-lib').onclick = (ev) => { ev.stopPropagation(); showPop(menuPop, $('pl-lib
     if (e.code === 'Period' && !e.shiftKey) { e.preventDefault(); stepFrame(1); return; }
     if (e.code === 'Comma' && e.shiftKey) { e.preventDefault(); stepFrame(-1); return; }
     const m = /^(?:Digit|Numpad)([0-9])$/.exec(e.code || '');
-    if (m && !e.shiftKey && isFinite(player.duration) && player.duration > 0) { e.preventDefault(); player.currentTime = player.duration * (+m[1]) / 10; showOsd(iso(String(+m[1] * 10) + '%')); }
+    if (m && !e.shiftKey && isFinite(player.duration) && player.duration > 0) { e.preventDefault(); queuePlaybackSeek(player.duration * (+m[1]) / 10); showOsd(iso(String(+m[1] * 10) + '%')); }
   });
   /* Media keys / headset buttons / Windows media overlay */
   if ('mediaSession' in navigator) {
@@ -1595,30 +1754,17 @@ $('pl-lib').onclick = (ev) => { ev.stopPropagation(); showPop(menuPop, $('pl-lib
     set('stop', () => { const b = document.getElementById('b-stop'); if (b) b.click(); });
     set('previoustrack', () => prev());
     set('nexttrack', () => next());
-    set('seekbackward', () => { player.currentTime -= (window.bplusPrefs?.seekStep || 5); });
-    set('seekforward', () => { player.currentTime += (window.bplusPrefs?.seekStep || 5); });
-    const meta = () => { try { const it = playlist[current]; ms.metadata = it ? new MediaMetadata({ title: it.name || '', artist: 'B+' }) : null; } catch (_) {} };
+    set('seekbackward', () => { queuePlaybackSeek(-(window.bplusPrefs?.seekStep || 5), true); });
+    set('seekforward', () => { queuePlaybackSeek(window.bplusPrefs?.seekStep || 5, true); });
+    const meta = () => { try { const it = playlist[current]; ms.metadata = it ? new MediaMetadata({ title: it.name || '', artist: '⁦B+⁩' }) : null; } catch (_) {} };
     player.addEventListener('loadedmetadata', meta);
     player.addEventListener('play', () => { ms.playbackState = 'playing'; });
     player.addEventListener('pause', () => { ms.playbackState = 'paused'; });
   }
-  /* Taskbar progress: only after real playback has started, so a loading or about-to-autoplay file never shows a wrong (paused/empty) state. */
-  let lastProg = 0, started = false;
-  const prog = (force) => {
-    if (!window.bplus.setProgress) return;
-    const now = Date.now(); if (!force && now - lastProg < 800) return; lastProg = now;
-    const d = player.duration;
-    if (!started || !isFinite(d) || !d || !player.currentSrc || player.seeking && player.paused) { window.bplus.setProgress(-1, false); return; }
-    const f = player.currentTime / d;
-    if (!(f > 0) || f > 1 || (player.paused && f < 0.01)) { window.bplus.setProgress(-1, false); return; }  /* Windows draws a full bar for 0% in paused state */
-    window.bplus.setProgress(f, player.paused);
-  };
-  const reset = () => { started = false; prog(true); };
-  player.addEventListener('emptied', reset);
-  player.addEventListener('loadstart', reset);
-  player.addEventListener('playing', () => { started = true; prog(true); });
-  player.addEventListener('timeupdate', () => prog(false));
-  ['play', 'pause', 'seeked', 'ended'].forEach((ev) => player.addEventListener(ev, () => prog(true)));
+  /* Taskbar progress bar removed at the user's request (1.0.53). Windows paints that bar across the
+     bottom of the taskbar icon, over the artwork, so nothing is drawn there any more. Clear any
+     overlay left behind by an earlier version, once, at startup. */
+  if (window.bplus.setProgress) window.bplus.setProgress(-1, false);
 })();
 
 /* After a mouse click on a control button, give focus back to the page so Enter / Space run the configured shortcut instead of re-pressing that button. Keyboard activation (Tab then Enter) is unchanged. */

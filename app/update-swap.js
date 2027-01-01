@@ -79,6 +79,23 @@ function replaceFile(src, dest) {
   return { dest, backup, hadOld };
 }
 
+/* Start the app again after a swap. The helper itself runs under
+   ELECTRON_RUN_AS_NODE=1, so that flag has to be removed from the child's
+   environment: with it set, Electron starts as plain Node and exits immediately,
+   and the user is left with no window. */
+function relaunch() {
+  const env = Object.assign({}, process.env);
+  delete env.ELECTRON_RUN_AS_NODE;
+  delete env.ELECTRON_NO_ATTACH_CONSOLE;
+  try {
+    spawn(cfg.execPath, [], { detached: true, stdio: 'ignore', env }).unref();
+    return true;
+  } catch (e) {
+    log('relaunch failed: ' + String((e && e.message) || e));
+    return false;
+  }
+}
+
 async function main() {
   log('start for pid ' + cfg.pid);
   const exited = await waitExit(cfg.pid, 60000);
@@ -110,7 +127,7 @@ async function main() {
       try { if (b.hadOld) fs.rmSync(b.backup, { force: true }); } catch (_) {}
     }
     try { fs.rmSync(cfg.stagingDir, { recursive: true, force: true }); } catch (_) {}
-    spawn(cfg.execPath, [], { detached: true, stdio: 'ignore' }).unref();
+    relaunch();
     log('restarted');
     return 0;
   } catch (e) {
@@ -127,7 +144,7 @@ async function main() {
         log('rollback failed for ' + b.dest + ': ' + String((err && err.message) || err));
       }
     }
-    try { spawn(cfg.execPath, [], { detached: true, stdio: 'ignore' }).unref(); } catch (_) {}
+    relaunch();
     return rolledBack ? 2 : 3;
   }
 }
