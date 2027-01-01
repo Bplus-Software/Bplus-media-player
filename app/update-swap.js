@@ -131,9 +131,12 @@ async function main() {
     backups.push(replaceFile(stagedExe, exePath));
     done.push(exePath);
 
+    log('plan files=' + JSON.stringify(cfg.files) + ' staging=' + cfg.stagingDir);
     for (const rel of cfg.files) {
       const live = path.join(cfg.installDir, rel);
       const staged = path.join(cfg.stagingDir, rel);
+      const kind = (p) => { try { const st = fs.statSync(p); return st.isDirectory() ? 'dir' : 'file:' + st.size; } catch (e) { return 'missing'; } };
+      log('file ' + rel + ' staged=' + kind(staged) + ' live=' + kind(live));
       if (!fs.existsSync(staged)) throw new Error('staged file missing ' + rel);
       fs.mkdirSync(path.dirname(live), { recursive: true });
       backups.push(replaceFile(staged, live));
@@ -148,7 +151,7 @@ async function main() {
     log('restarted');
     return 0;
   } catch (e) {
-    log('swap failed: ' + String((e && e.message) || e));
+    log('swap failed: code=' + (e && e.code) + ' syscall=' + (e && e.syscall) + ' path=' + (e && e.path) + ' dest=' + (e && e.dest) + ' msg=' + String((e && e.message) || e));
     let rolledBack = true;
     for (const b of backups) {
       try {
