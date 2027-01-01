@@ -161,6 +161,9 @@ async function main() {
   // 5. start the helper exactly the way the app does
   const helper = path.join(installDir, 'resources', 'update-swap.js');
   if (!fs.existsSync(helper)) throw new Error('helper missing from the install');
+  const ls = fs.statSync(liveAsar);
+  log('liveAsar isDirectory', ls.isDirectory(), 'size', ls.size, 'mode', ls.mode.toString(8));
+  log('resources listing:', fs.readdirSync(path.join(installDir, 'resources')).join(','));
   const swapLog = path.join(work, 'swap.log');
   const helperOut = path.join(work, 'helper.out.log');
   const cfg = JSON.stringify({

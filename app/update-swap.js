@@ -137,6 +137,7 @@ async function main() {
       const staged = path.join(cfg.stagingDir, rel);
       const kind = (p) => { try { const st = fs.statSync(p); return st.isDirectory() ? 'dir' : 'file:' + st.size; } catch (e) { return 'missing'; } };
       log('file ' + rel + ' staged=' + kind(staged) + ' live=' + kind(live));
+      try { log('staging listing: ' + fs.readdirSync(cfg.stagingDir).join(',')); } catch (e) { log('staging listing failed: ' + e.message); }
       if (!fs.existsSync(staged)) throw new Error('staged file missing ' + rel);
       fs.mkdirSync(path.dirname(live), { recursive: true });
       backups.push(replaceFile(staged, live));
