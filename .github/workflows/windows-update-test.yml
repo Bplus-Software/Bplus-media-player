@@ -1,10 +1,11 @@
 name: windows-small-update-test
 
 # Real-Windows proof for the small-update path of B+ Media Player.
-# Installs the published 1.0.52, stages the 1.0.53 payload the way the app does,
-# swaps it in with the same helper the app uses, and checks the result.
-# Also proves the fallback: a payload that fails its hash must be refused and the
-# app must stay on the old version, ready for the full installer.
+# Installs the published 1.0.52, gives it the new updater (a 1.0.52 install has
+# none of this code), builds a payload the way the release build does, then runs
+# the real chain: app started, helper started the way the app starts it, app
+# exits, exe and asar replaced, app relaunched and reporting the new version.
+# Finally it proves a payload that fails its hash is refused and changes nothing.
 # No installers or releases are published from this workflow.
 
 on:
@@ -25,113 +26,17 @@ jobs:
           Invoke-WebRequest -Uri $url -OutFile "$env:TEMP\setup52.exe"
           $p = Start-Process -FilePath "$env:TEMP\setup52.exe" -ArgumentList '/S' -PassThru -Wait
           Write-Host "installer exit: $($p.ExitCode)"
-          $exe = "$env:LOCALAPPDATA\Programs\Bplus Software\bplus media player\Bplus Media Player.exe"
-          if (!(Test-Path $exe)) { $exe = (Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'Bplus Media Player.exe' | Select-Object -First 1).FullName }
+          $exe = (Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'Bplus Media Player.exe' | Select-Object -First 1).FullName
           if (!(Test-Path $exe)) { throw 'installed exe not found' }
           "INSTALL_DIR=$((Split-Path $exe))" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           (Get-Item $exe).VersionInfo.FileVersion
 
-      - name: Build a payload on the runner from the installed app
+      - name: Add the asar tool the app build uses
         shell: pwsh
-        run: |
-          # No published 1.0.53 is needed to test the mechanism: take the install that
-          # 1.0.52 just created, change one file inside app.asar, and build the payload
-          # against it exactly as the release build does.
-          npm install --no-audit --no-fund asar@3 | Out-Null
-          Copy-Item -Recurse -Force $env:INSTALL_DIR "$env:RUNNER_TEMP\build53"
-          $asar = "$env:RUNNER_TEMP\build53\resources\app.asar"
-          npx asar extract $asar "$env:RUNNER_TEMP\app_extract"
-          Set-Content -Path "$env:RUNNER_TEMP\app_extract\UPDATE_TEST_MARKER.txt" -Value 'small update test' -Encoding utf8
-          npx asar pack "$env:RUNNER_TEMP\app_extract" $asar
-          python tools/make_update_manifest.py "$env:INSTALL_DIR" "$env:RUNNER_TEMP\build53" 1.0.53 payload
-          if ($LASTEXITCODE -ne 0) { throw 'payload build failed' }
-          Get-ChildItem payload | Format-Table Name, Length
+        run: npm install --no-audit --no-fund asar@3
 
-      - name: Serve the payload and stage it with the app's own code
+      - name: Run the launch-path test
         shell: pwsh
         run: |
-          $job = Start-Job -ScriptBlock { python -m http.server 8765 --directory $using:PWD\payload }
-          Start-Sleep -Seconds 2
-          @'
-          const pkg = require('./app/update-pkg.js');
-          (async () => {
-            const r = await pkg.stage({
-              manifestUrl: 'http://127.0.0.1:8765/update-1.0.53.json',
-              blobUrl: 'http://127.0.0.1:8765/update-1.0.53.bin',
-              installDir: process.env.INSTALL_DIR,
-              exeName: 'Bplus Media Player.exe',
-              stagingDir: process.env.INSTALL_DIR + '\\.stage',
-              version: '1.0.53',
-              onProgress: (g, t) => console.log('downloaded', g, 'of', t)
-            });
-            console.log('STAGE_RESULT ' + JSON.stringify(r));
-            if (!r.ok) process.exit(1);
-            require('fs').writeFileSync('plan.json', JSON.stringify(r.plan));
-          })();
-          '@ | Out-File -Encoding utf8 stage.js
-          node stage.js
-          if ($LASTEXITCODE -ne 0) { throw 'staging failed' }
-          Stop-Job $job
-
-      - name: Swap it in with the app's helper
-        shell: pwsh
-        run: |
-          $plan = Get-Content plan.json | ConvertFrom-Json
-          $helper = "$PWD\app\update-swap.js"
-          # The helper waits for a pid; use a short-lived dummy that has already exited.
-          $cfg = @{ pid = 4; installDir = $plan.installDir; exeName = $plan.exeName; stagingDir = $plan.stagingDir; files = $plan.files; execPath = 'cmd.exe' } | ConvertTo-Json -Compress
-          node $helper $cfg
-          $code = $LASTEXITCODE
-          Write-Host "swap exit: $code"
-          $logFile = Join-Path $plan.stagingDir 'swap.log'
-          if (Test-Path $logFile) { Write-Host '--- swap.log ---'; Get-Content $logFile } else { Write-Host 'swap.log gone (helper cleaned up after success)' }
-          if ($code -ne 0) { throw "swap failed with exit $code" }
-
-      - name: Check the install carries the new files
-        shell: pwsh
-        run: |
-          $asar = Join-Path $env:INSTALL_DIR 'resources\app.asar'
-          $h = (Get-FileHash $asar -Algorithm SHA256).Hash.ToLower()
-          $want = (Get-Content payload\update-1.0.53.json | ConvertFrom-Json).files[0].sha256
-          Write-Host "asar sha after swap: $h"
-          if ($h -ne $want) { throw 'asar hash mismatch: the swap did not land' }
-          npx asar list $asar | Select-String 'UPDATE_TEST_MARKER' | ForEach-Object { Write-Host "marker present: $_" }
-          if (-not (npx asar list $asar | Select-String 'UPDATE_TEST_MARKER')) { throw 'marker missing from the installed asar' }
-          $exe = Join-Path $env:INSTALL_DIR 'Bplus Media Player.exe'
-          Write-Host "exe still starts from: $exe"
-          $wantExe = (Get-Content payload\update-1.0.53.json | ConvertFrom-Json).exe.sha256
-          $gotExe = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
-          if ($gotExe -ne $wantExe) { throw 'exe hash mismatch after the block patch' }
-
-      - name: Prove the fallback refuses a bad payload
-        shell: pwsh
-        run: |
-          # Flip one byte in the payload: the app must refuse it and leave the install alone.
-          $b = [IO.File]::ReadAllBytes('payload\update-1.0.53.bin')
-          $b[0] = $b[0] -bxor 0xFF
-          [IO.File]::WriteAllBytes('payload\update-1.0.53.bin', $b)
-          $job = Start-Job -ScriptBlock { python -m http.server 8766 --directory $using:PWD\payload }
-          Start-Sleep -Seconds 2
-          @'
-          const pkg = require('./app/update-pkg.js');
-          (async () => {
-            const r = await pkg.stage({
-              manifestUrl: 'http://127.0.0.1:8766/update-1.0.53.json',
-              blobUrl: 'http://127.0.0.1:8766/update-1.0.53.bin',
-              installDir: process.env.INSTALL_DIR,
-              exeName: 'Bplus Media Player.exe',
-              stagingDir: process.env.INSTALL_DIR + '\\.stage2',
-              version: '1.0.53'
-            });
-            console.log('FALLBACK_RESULT ' + JSON.stringify(r));
-            if (r.ok) process.exit(1);      // it must refuse
-          })();
-          '@ | Out-File -Encoding utf8 fallback.js
-          node fallback.js
-          if ($LASTEXITCODE -ne 0) { throw 'corrupt payload was accepted' }
-          Stop-Job $job
-          $asar = Join-Path $env:INSTALL_DIR 'resources\app.asar'
-          $h = (Get-FileHash $asar -Algorithm SHA256).Hash.ToLower()
-          $want = (Get-Content payload\update-1.0.53.json | ConvertFrom-Json).files[0].sha256
-          Write-Host "asar sha after refused payload: $h"
-          if ($h -ne $want) { throw 'install changed after a refused payload' }
+          node tools/update-e2e.js "$env:INSTALL_DIR" "$PWD"
+          if ($LASTEXITCODE -ne 0) { throw "launch-path test failed ($LASTEXITCODE)" }

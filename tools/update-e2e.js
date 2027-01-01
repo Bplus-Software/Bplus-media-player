@@ -1,0 +1,204 @@
+/* End-to-end check of the small-update launch path, run on a Windows runner.
+ *
+ *   1. the installed 1.0.52 gets the new updater files and a bumped version,
+ *      so the starting install is one that actually carries the updater
+ *   2. a payload is built from that install (as the release build does)
+ *   3. the app is started the normal way
+ *   4. the swap helper is started the way the app starts it: the app's own exe
+ *      with ELECTRON_RUN_AS_NODE=1
+ *   5. the app exits, the helper replaces the exe and the asar, then starts the
+ *      app again
+ *   6. the relaunched app writes its version to startup.log, which is checked
+ *
+ * usage: node update-e2e.js <installDir> <branchRoot>
+ */
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawn, spawnSync } = require('child_process');
+
+const installDir = process.argv[2];
+const branchRoot = process.argv[3] || process.cwd();
+const EXE = 'Bplus Media Player.exe';
+const asar = require('asar');
+
+const log = (...a) => console.log('[e2e]', ...a);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function appDataRoot() {
+  return path.join(process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'));
+}
+
+function findStartupLogs() {
+  const out = [];
+  const root = appDataRoot();
+  for (const name of fs.readdirSync(root)) {
+    const p = path.join(root, name, 'startup.log');
+    if (fs.existsSync(p)) out.push(p);
+  }
+  return out;
+}
+
+function patchMain(mainPath) {
+  let s = fs.readFileSync(mainPath, 'utf8');
+  if (s.includes('startup.log')) return false;
+  const line = "try{require('fs').appendFileSync(require('path').join(require('electron').app.getPath('userData'),'startup.log'),new Date().toISOString()+' version '+require('electron').app.getVersion()+'\\n')}catch(e){}\n";
+  s = line + s;
+  fs.writeFileSync(mainPath, s);
+  return true;
+}
+
+function setVersion(pkgPath, version) {
+  const p = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+  p.version = version;
+  fs.writeFileSync(pkgPath, JSON.stringify(p, null, 2));
+}
+
+function isRunning(pid) {
+  try { process.kill(pid, 0); return true; } catch (e) { return false; }
+}
+
+async function main() {
+  const liveAsar = path.join(installDir, 'resources', 'app.asar');
+  const work = path.join(os.tmpdir(), 'e2e');
+  fs.rmSync(work, { recursive: true, force: true });
+  fs.mkdirSync(work, { recursive: true });
+
+  // 1. starting install = 1.0.52 + the new updater + version 1.0.53
+  const startExtract = path.join(work, 'start');
+  asar.extractAll(liveAsar, startExtract);
+  for (const f of ['update-pkg.js', 'update-swap.js']) {
+    fs.copyFileSync(path.join(branchRoot, 'app', f), path.join(startExtract, f));
+  }
+  patchMain(path.join(startExtract, 'main.js'));
+  setVersion(path.join(startExtract, 'package.json'), '1.0.53');
+  asar.createPackage(startExtract, liveAsar);
+  log('starting install prepared with the updater, version 1.0.53');
+
+  // 2. payload for 1.0.54
+  const nextTree = path.join(work, 'next');
+  asar.extractAll(liveAsar, nextTree);
+  fs.writeFileSync(path.join(nextTree, 'E2E_MARKER.txt'), 'reached 1.0.54');
+  setVersion(path.join(nextTree, 'package.json'), '1.0.54');
+  const nextAsar = path.join(work, 'app-1.0.54.asar');
+  asar.createPackage(nextTree, nextAsar);
+
+  const buildDir = path.join(work, 'build54');
+  fs.cpSync(installDir, buildDir, { recursive: true });
+  fs.copyFileSync(nextAsar, path.join(buildDir, 'resources', 'app.asar'));
+
+  const payloadDir = path.join(work, 'payload');
+  const r = spawnSync(process.execPath, [
+    path.join(branchRoot, 'tools', 'make_update_manifest.py'), installDir, buildDir, '1.0.54', payloadDir
+  ], { stdio: 'inherit' });
+  if (r.status !== 0) throw new Error('payload build failed');
+
+  // serve the payload
+  const http = require('http');
+  const server = http.createServer((req, res) => {
+    const name = decodeURIComponent(req.url.replace(/^\//, ''));
+    const p = path.join(payloadDir, name);
+    if (!fs.existsSync(p)) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { 'Content-Length': fs.statSync(p).size });
+    fs.createReadStream(p).pipe(res);
+  });
+  await new Promise(res => server.listen(8765, '127.0.0.1', res));
+
+  // 3. stage with the app's own code
+  const pkg = require(path.join(branchRoot, 'app', 'update-pkg.js'));
+  const staged = await pkg.stage({
+    manifestUrl: 'http://127.0.0.1:8765/update-1.0.54.json',
+    blobUrl: 'http://127.0.0.1:8765/update-1.0.54.bin',
+    installDir, exeName: EXE, stagingDir: path.join(installDir, '.stage'),
+    version: '1.0.54', onProgress: (g, t) => log('downloaded', g, 'of', t)
+  });
+  log('stage result', JSON.stringify(staged));
+  if (!staged.ok) throw new Error('staging failed: ' + staged.reason);
+  server.close();
+
+  // 4. start the app the normal way
+  const exePath = path.join(installDir, EXE);
+  const app1 = spawn(exePath, [], { detached: true, stdio: 'ignore' });
+  app1.unref();
+  await sleep(6000);
+  if (!isRunning(app1.pid)) throw new Error('app did not stay running');
+  log('app running, pid', app1.pid);
+
+  // 5. start the helper exactly the way the app does
+  const helper = path.join(installDir, 'update-swap.js');
+  if (!fs.existsSync(helper)) throw new Error('helper missing from the install');
+  const cfg = JSON.stringify({
+    pid: app1.pid, installDir, exeName: EXE, stagingDir: staged.plan.stagingDir,
+    files: staged.plan.files, execPath: exePath
+  });
+  const swap = spawn(exePath, [helper, cfg], {
+    detached: true, stdio: 'ignore',
+    env: Object.assign({}, process.env, { ELECTRON_RUN_AS_NODE: '1' })
+  });
+  swap.unref();
+  log('helper started with ELECTRON_RUN_AS_NODE, pid', swap.pid);
+  await sleep(1500);
+
+  // 6. the app exits (as it would when the user quits for an update)
+  spawnSync('taskkill', ['/PID', String(app1.pid), '/T', '/F']);
+  log('app closed');
+
+  // 7. wait for the swap and the relaunch
+  let relaunched = null;
+  for (let i = 0; i < 60; i++) {
+    await sleep(1000);
+    const out = spawnSync('powershell', ['-NoProfile', '-Command',
+      "(Get-Process -Name 'Bplus Media Player' -ErrorAction SilentlyContinue | Select-Object -First 1).Id"], { encoding: 'utf8' });
+    const pid = parseInt((out.stdout || '').trim(), 10);
+    if (pid && pid !== app1.pid) { relaunched = pid; break; }
+  }
+  if (!relaunched) throw new Error('app did not relaunch after the swap');
+  log('app relaunched, pid', relaunched);
+  await sleep(6000);
+
+  // 8. what the relaunched app says about itself
+  const logs = findStartupLogs();
+  log('startup logs', logs);
+  let last = '';
+  for (const p of logs) {
+    const lines = fs.readFileSync(p, 'utf8').trim().split(/\r?\n/);
+    last = lines[lines.length - 1] || last;
+  }
+  log('last startup line:', last);
+  const installedAsarVersion = JSON.parse(asar.extractFile(path.join(installDir, 'resources', 'app.asar'), 'package.json')).version;
+  log('installed asar version:', installedAsarVersion);
+  spawnSync('taskkill', ['/PID', String(relaunched), '/T', '/F']);
+  if (!/version 1\.0\.54/.test(last)) throw new Error('relaunched app did not report 1.0.54 (got: ' + last + ')');
+  if (installedAsarVersion !== '1.0.54') throw new Error('installed asar is not 1.0.54');
+  log('LAUNCH PATH OK');
+
+  // 9. refusal: a payload that fails its hash must be refused and change nothing
+  const bad = path.join(work, 'payload-bad');
+  fs.cpSync(payloadDir, bad, { recursive: true });
+  const binPath = path.join(bad, 'update-1.0.54.bin');
+  const buf = fs.readFileSync(binPath);
+  buf[0] = buf[0] ^ 0xff;
+  fs.writeFileSync(binPath, buf);
+  const server2 = http.createServer((req, res) => {
+    const name = decodeURIComponent(req.url.replace(/^\//, ''));
+    const p = path.join(bad, name);
+    if (!fs.existsSync(p)) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { 'Content-Length': fs.statSync(p).size });
+    fs.createReadStream(p).pipe(res);
+  });
+  await new Promise(res => server2.listen(8766, '127.0.0.1', res));
+  const before = JSON.parse(asar.extractFile(path.join(installDir, 'resources', 'app.asar'), 'package.json')).version;
+  const refused = await pkg.stage({
+    manifestUrl: 'http://127.0.0.1:8766/update-1.0.54.json',
+    blobUrl: 'http://127.0.0.1:8766/update-1.0.54.bin',
+    installDir, exeName: EXE, stagingDir: path.join(installDir, '.stage-bad'), version: '1.0.54'
+  });
+  server2.close();
+  const after = JSON.parse(asar.extractFile(path.join(installDir, 'resources', 'app.asar'), 'package.json')).version;
+  log('refusal result', JSON.stringify(refused), 'version before/after', before, after);
+  if (refused.ok) throw new Error('corrupt payload was accepted');
+  if (before !== after) throw new Error('install changed after a refused payload');
+  log('REFUSAL OK');
+}
+
+main().catch(e => { console.error('[e2e] FAILED', e && e.message); process.exit(1); });
