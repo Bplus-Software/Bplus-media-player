@@ -37,6 +37,14 @@ function pack(src, dest) {
 }
 
 const log = (...a) => console.log('[e2e]', ...a);
+
+// Extract with the CLI as well: the library's extractAll wrote package.json from
+// the wrong place in the archive on Windows.
+function extract(archive, dir) {
+  const cli = require.resolve('@electron/asar/bin/asar.js');
+  const r = spawnSync(process.execPath, [cli, 'extract', archive, dir], { stdio: 'inherit' });
+  if (r.status !== 0) throw new Error('asar extract failed: ' + r.status);
+}
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 function appDataRoot() {
@@ -80,7 +88,7 @@ async function main() {
 
   // 1. starting install = 1.0.52 + the new updater + version 1.0.53
   const startExtract = path.join(work, 'start');
-  asar.extractAll(liveAsar, startExtract);
+  extract(liveAsar, startExtract);
   for (const f of ['update-pkg.js', 'update-swap.js']) {
     fs.copyFileSync(path.join(branchRoot, 'app', f), path.join(startExtract, 'app', f));
   }
@@ -100,7 +108,7 @@ async function main() {
 
   // 2. payload for 1.0.54
   const nextTree = path.join(work, 'next');
-  asar.extractAll(liveAsar, nextTree);
+  extract(liveAsar, nextTree);
   log('nextTree entries:', fs.readdirSync(nextTree).join(','));
   log('nextTree/package.json head:', fs.readFileSync(path.join(nextTree, 'package.json'), 'utf8').slice(0, 120).replace(/\s+/g, ' '));
   fs.writeFileSync(path.join(nextTree, 'E2E_MARKER.txt'), 'reached 1.0.54');
