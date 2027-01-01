@@ -140,12 +140,15 @@ async function main() {
   // 5. start the helper exactly the way the app does
   const helper = path.join(installDir, 'resources', 'update-swap.js');
   if (!fs.existsSync(helper)) throw new Error('helper missing from the install');
+  const swapLog = path.join(work, 'swap.log');
+  const helperOut = path.join(work, 'helper.out.log');
   const cfg = JSON.stringify({
     pid: app1.pid, installDir, exeName: EXE, stagingDir: staged.plan.stagingDir,
-    files: staged.plan.files, execPath: exePath
+    files: staged.plan.files, execPath: exePath, logFile: swapLog
   });
+  const hfd = fs.openSync(helperOut, 'a');
   const swap = spawn(exePath, [helper, cfg], {
-    detached: true, stdio: 'ignore',
+    detached: true, stdio: ['ignore', hfd, hfd],
     env: Object.assign({}, process.env, { ELECTRON_RUN_AS_NODE: '1' })
   });
   swap.unref();
@@ -165,7 +168,12 @@ async function main() {
     const pid = parseInt((out.stdout || '').trim(), 10);
     if (pid && pid !== app1.pid) { relaunched = pid; break; }
   }
-  if (!relaunched) throw new Error('app did not relaunch after the swap');
+  const dumpSwapLog = () => {
+    try { log('helper log:\n' + fs.readFileSync(swapLog, 'utf8')); } catch (e) { log('helper log missing'); }
+    try { log('helper output:\n' + fs.readFileSync(helperOut, 'utf8')); } catch (e) {}
+    try { log('staging dir left behind:', fs.existsSync(staged.plan.stagingDir)); } catch (e) {}
+  };
+  if (!relaunched) { dumpSwapLog(); throw new Error('app did not relaunch after the swap'); }
   log('app relaunched, pid', relaunched);
   await sleep(6000);
 
@@ -181,8 +189,8 @@ async function main() {
   const installedAsarVersion = JSON.parse(asar.extractFile(path.join(installDir, 'resources', 'app.asar'), 'package.json')).version;
   log('installed asar version:', installedAsarVersion);
   spawnSync('taskkill', ['/PID', String(relaunched), '/T', '/F']);
-  if (!/version 1\.0\.54/.test(last)) throw new Error('relaunched app did not report 1.0.54 (got: ' + last + ')');
-  if (installedAsarVersion !== '1.0.54') throw new Error('installed asar is not 1.0.54');
+  if (!/version 1\.0\.54/.test(last)) { dumpSwapLog(); throw new Error('relaunched app did not report 1.0.54 (got: ' + last + ')'); }
+  if (installedAsarVersion !== '1.0.54') { dumpSwapLog(); throw new Error('installed asar is not 1.0.54'); }
   log('LAUNCH PATH OK');
 
   // 9. refusal: a payload that fails its hash must be refused and change nothing

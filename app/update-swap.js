@@ -13,7 +13,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 
 const cfg = JSON.parse(process.argv[2] || '{}');
-const logFile = path.join(cfg.stagingDir || '.', 'swap.log');
+const logFile = cfg.logFile || path.join(cfg.stagingDir || '.', 'swap.log');
 
 function log(s) {
   try {
@@ -44,6 +44,23 @@ async function waitExit(pid, timeoutMs) {
   return !alive(pid);
 }
 
+/* Windows keeps a file locked for a moment after the process that had it open
+   exits (renderer and GPU children outlive the main pid), so a rename can fail
+   with EBUSY/EPERM for a second or two. Retry instead of rolling back. */
+function retry(fn, label, tries = 40, waitMs = 250) {
+  let last = null;
+  for (let i = 0; i < tries; i++) {
+    try { return fn(); } catch (e) {
+      last = e;
+      const code = e && e.code;
+      if (code !== 'EBUSY' && code !== 'EPERM' && code !== 'EACCES' && code !== 'ENOTEMPTY') throw e;
+      if (i === 0) log('busy on ' + label + ' (' + code + '), waiting');
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, waitMs);
+    }
+  }
+  throw last;
+}
+
 function move(from, to) {
   // Same-volume rename; falls back to copy+delete when the staged file sits on
   // another drive (EXDEV), which a rename cannot cross.
@@ -62,16 +79,16 @@ function replaceFile(src, dest) {
   // one volume, then keep the old file as .old until the swap has finished.
   const tmp = dest + '.new';
   try { fs.rmSync(tmp, { force: true }); } catch (_) {}
-  fs.copyFileSync(src, tmp);
+  retry(() => fs.copyFileSync(src, tmp), 'copy ' + path.basename(dest));
   const backup = dest + '.old';
   let hadOld = false;
   if (fs.existsSync(dest)) {
     try { fs.rmSync(backup, { force: true }); } catch (_) {}
-    fs.renameSync(dest, backup);
+    retry(() => fs.renameSync(dest, backup), 'backup ' + path.basename(dest));
     hadOld = true;
   }
   try {
-    fs.renameSync(tmp, dest);
+    retry(() => fs.renameSync(tmp, dest), 'replace ' + path.basename(dest));
   } catch (e) {
     if (hadOld) { try { fs.renameSync(backup, dest); } catch (_) {} }
     throw e;
