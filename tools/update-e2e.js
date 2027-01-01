@@ -74,7 +74,7 @@ async function main() {
   fs.copyFileSync(path.join(branchRoot, 'app', 'update-swap.js'), path.join(installDir, 'resources', 'update-swap.js'));
   patchMain(path.join(startExtract, 'app', 'main.js'));
   setVersion(path.join(startExtract, 'package.json'), '1.0.53');
-  asar.createPackage(startExtract, liveAsar);
+  await asar.createPackage(startExtract, liveAsar);
   log('starting install prepared with the updater, version 1.0.53');
 
   // 2. payload for 1.0.54
@@ -83,7 +83,7 @@ async function main() {
   fs.writeFileSync(path.join(nextTree, 'E2E_MARKER.txt'), 'reached 1.0.54');
   setVersion(path.join(nextTree, 'package.json'), '1.0.54');
   const nextAsar = path.join(work, 'app-1.0.54.asar');
-  asar.createPackage(nextTree, nextAsar);
+  await asar.createPackage(nextTree, nextAsar);
 
   const buildDir = path.join(work, 'build54');
   fs.cpSync(installDir, buildDir, { recursive: true });
