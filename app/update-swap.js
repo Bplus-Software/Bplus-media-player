@@ -44,9 +44,39 @@ async function waitExit(pid, timeoutMs) {
   return !alive(pid);
 }
 
-function rename(from, to) {
+function move(from, to) {
+  // Same-volume rename; falls back to copy+delete when the staged file sits on
+  // another drive (EXDEV), which a rename cannot cross.
   try { fs.rmSync(to, { force: true }); } catch (_) {}
-  fs.renameSync(from, to);
+  try {
+    fs.renameSync(from, to);
+  } catch (e) {
+    if (!e || e.code !== 'EXDEV') throw e;
+    fs.copyFileSync(from, to);
+    fs.rmSync(from, { force: true });
+  }
+}
+
+function replaceFile(src, dest) {
+  // Put the new file next to the old one first, so the last step is a rename on
+  // one volume, then keep the old file as .old until the swap has finished.
+  const tmp = dest + '.new';
+  try { fs.rmSync(tmp, { force: true }); } catch (_) {}
+  fs.copyFileSync(src, tmp);
+  const backup = dest + '.old';
+  let hadOld = false;
+  if (fs.existsSync(dest)) {
+    try { fs.rmSync(backup, { force: true }); } catch (_) {}
+    fs.renameSync(dest, backup);
+    hadOld = true;
+  }
+  try {
+    fs.renameSync(tmp, dest);
+  } catch (e) {
+    if (hadOld) { try { fs.renameSync(backup, dest); } catch (_) {} }
+    throw e;
+  }
+  return { dest, backup, hadOld };
 }
 
 async function main() {
@@ -58,15 +88,13 @@ async function main() {
   }
   await sleep(1200); // let Windows release the file handles
 
-  const moved = [];
   const done = [];
+  const backups = [];
   try {
     const exePath = path.join(cfg.installDir, cfg.exeName);
     const stagedExe = path.join(cfg.stagingDir, cfg.exeName);
     if (!fs.existsSync(stagedExe)) throw new Error('staged exe missing');
-    rename(exePath, exePath + '.old');
-    moved.push([exePath + '.old', exePath]);
-    fs.renameSync(stagedExe, exePath);
+    backups.push(replaceFile(stagedExe, exePath));
     done.push(exePath);
 
     for (const rel of cfg.files) {
@@ -74,16 +102,12 @@ async function main() {
       const staged = path.join(cfg.stagingDir, rel);
       if (!fs.existsSync(staged)) throw new Error('staged file missing ' + rel);
       fs.mkdirSync(path.dirname(live), { recursive: true });
-      if (fs.existsSync(live)) {
-        rename(live, live + '.old');
-        moved.push([live + '.old', live]);
-      }
-      fs.renameSync(staged, live);
+      backups.push(replaceFile(staged, live));
       done.push(live);
     }
     log('swapped ' + done.length + ' files');
-    for (const [oldPath] of moved) {
-      try { fs.rmSync(oldPath, { force: true }); } catch (_) {}
+    for (const b of backups) {
+      try { if (b.hadOld) fs.rmSync(b.backup, { force: true }); } catch (_) {}
     }
     try { fs.rmSync(cfg.stagingDir, { recursive: true, force: true }); } catch (_) {}
     spawn(cfg.execPath, [], { detached: true, stdio: 'ignore' }).unref();
@@ -92,12 +116,15 @@ async function main() {
   } catch (e) {
     log('swap failed: ' + String((e && e.message) || e));
     let rolledBack = true;
-    for (const [oldPath, livePath] of moved) {
+    for (const b of backups) {
       try {
-        if (fs.existsSync(oldPath)) rename(oldPath, livePath);
+        if (b.hadOld && fs.existsSync(b.backup)) {
+          try { fs.rmSync(b.dest, { force: true }); } catch (_) {}
+          fs.renameSync(b.backup, b.dest);
+        }
       } catch (err) {
         rolledBack = false;
-        log('rollback failed for ' + livePath + ': ' + String((err && err.message) || err));
+        log('rollback failed for ' + b.dest + ': ' + String((err && err.message) || err));
       }
     }
     try { spawn(cfg.execPath, [], { detached: true, stdio: 'ignore' }).unref(); } catch (_) {}

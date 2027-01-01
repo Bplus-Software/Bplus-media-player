@@ -60,7 +60,7 @@ jobs:
               blobUrl: 'http://127.0.0.1:8765/update-1.0.53.bin',
               installDir: process.env.INSTALL_DIR,
               exeName: 'Bplus Media Player.exe',
-              stagingDir: process.env.RUNNER_TEMP + '\\stage',
+              stagingDir: process.env.INSTALL_DIR + '\\.stage',
               version: '1.0.53',
               onProgress: (g, t) => console.log('downloaded', g, 'of', t)
             });
@@ -81,7 +81,11 @@ jobs:
           # The helper waits for a pid; use a short-lived dummy that has already exited.
           $cfg = @{ pid = 4; installDir = $plan.installDir; exeName = $plan.exeName; stagingDir = $plan.stagingDir; files = $plan.files; execPath = 'cmd.exe' } | ConvertTo-Json -Compress
           node $helper $cfg
-          Write-Host "swap exit: $LASTEXITCODE"
+          $code = $LASTEXITCODE
+          Write-Host "swap exit: $code"
+          $logFile = Join-Path $plan.stagingDir 'swap.log'
+          if (Test-Path $logFile) { Write-Host '--- swap.log ---'; Get-Content $logFile } else { Write-Host 'swap.log gone (helper cleaned up after success)' }
+          if ($code -ne 0) { throw "swap failed with exit $code" }
 
       - name: Check the install carries the new files
         shell: pwsh
@@ -116,7 +120,7 @@ jobs:
               blobUrl: 'http://127.0.0.1:8766/update-1.0.53.bin',
               installDir: process.env.INSTALL_DIR,
               exeName: 'Bplus Media Player.exe',
-              stagingDir: process.env.RUNNER_TEMP + '\\stage2',
+              stagingDir: process.env.INSTALL_DIR + '\\.stage2',
               version: '1.0.53'
             });
             console.log('FALLBACK_RESULT ' + JSON.stringify(r));
