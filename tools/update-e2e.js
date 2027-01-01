@@ -25,9 +25,15 @@ const asar = require('asar');
 // Pack with the asar CLI: the JS API produced a package whose header pointed at
 // the wrong offsets on Windows, which corrupted package.json on extraction.
 function pack(src, dest) {
-  const bin = process.platform === 'win32' ? 'npx.cmd' : 'npx';
-  const r = spawnSync(bin, ['--yes', 'asar', 'pack', src, dest], { stdio: 'inherit', shell: process.platform === 'win32' });
+  // Call the CLI's JS entry with node directly: going through npx with a shell
+  // splits the install path at its spaces on Windows, and the pack silently
+  // produced a folder instead of an archive.
+  const cli = require.resolve('asar/bin/asar.js');
+  const r = spawnSync(process.execPath, [cli, 'pack', src, dest], { stdio: 'inherit' });
   if (r.status !== 0) throw new Error('asar pack failed: ' + r.status);
+  const st = fs.statSync(dest);
+  if (st.isDirectory()) throw new Error('asar pack produced a directory at ' + dest);
+  log('packed', dest, st.size, 'bytes');
 }
 
 const log = (...a) => console.log('[e2e]', ...a);
