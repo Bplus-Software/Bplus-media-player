@@ -217,6 +217,48 @@ async function main() {
   if (installedAsarVersion !== '1.0.54') { dumpSwapLog(); throw new Error('installed asar is not 1.0.54'); }
   log('LAUNCH PATH OK');
 
+  // 8b. play a file in the installed app, which now carries the swapped-in build
+  const ffmpeg = path.join(installDir, 'resources', 'ffmpeg', 'ffmpeg.exe');
+  const clip = path.join(work, 'play.mp4');
+  const mk = spawnSync(ffmpeg, ['-y', '-f', 'lavfi', '-i', 'testsrc=size=320x240:rate=15',
+    '-f', 'lavfi', '-i', 'sine=frequency=440', '-t', '4', '-pix_fmt', 'yuv420p', clip], { encoding: 'utf8' });
+  if (!fs.existsSync(clip)) throw new Error('could not make a test clip: ' + String(mk.stderr || '').slice(-300));
+  log('clip', fs.statSync(clip).size, 'bytes');
+
+  const playApp = spawn(exePath, ['--remote-debugging-port=9222', clip], { detached: true, stdio: 'ignore' });
+  playApp.unref();
+  await sleep(5000);
+
+  const list = await (await fetch('http://127.0.0.1:9222/json/list')).json();
+  const page = list.find(t => t.type === 'page');
+  if (!page) throw new Error('no debuggable page in the app');
+  const ws = new WebSocket(page.webSocketDebuggerUrl);
+  await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
+  const evaluate = (expression) => new Promise((res, rej) => {
+    const id = Math.floor(Math.random() * 1e6);
+    const onMsg = (ev) => {
+      try {
+        const m = JSON.parse(ev.data);
+        if (m.id === id) { ws.removeEventListener('message', onMsg); res(m.result && m.result.result && m.result.result.value); }
+      } catch (_) {}
+    };
+    ws.addEventListener('message', onMsg);
+    ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, returnByValue: true } }));
+    setTimeout(() => rej(new Error('evaluate timeout')), 8000);
+  });
+  const probe = "(() => { const v = document.querySelector('#player'); if (!v) return { video: false }; v.muted = true; if (v.paused) v.play().catch(() => {}); return { video: true, src: (v.currentSrc || '').split(/[\\\\/]/).pop(), paused: v.paused, t: v.currentTime, d: v.duration }; })()";
+  const s1 = await evaluate(probe);
+  await sleep(3000);
+  const s2 = await evaluate(probe);
+  log('playback first:', JSON.stringify(s1));
+  log('playback after 3s:', JSON.stringify(s2));
+  ws.close();
+  spawnSync('taskkill', ['/PID', String(playApp.pid), '/T', '/F']);
+  if (!s2 || !s2.video) throw new Error('no video element in the app window');
+  if (!(s2.d > 0)) throw new Error('the file did not load (no duration)');
+  if (!(s2.t > 0.5)) throw new Error('playback did not advance (currentTime ' + s2.t + ')');
+  log('PLAY OK', s2.src, s2.t.toFixed(2), 'of', s2.d.toFixed(2));
+
   // 9. refusal: a payload that fails its hash must be refused and change nothing
   const bad = path.join(work, 'payload-bad');
   fs.cpSync(payloadDir, bad, { recursive: true });
