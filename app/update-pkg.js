@@ -127,7 +127,12 @@ async function stage({ manifestUrl, blobUrl, installDir, exeName, stagingDir, ve
  * and starts the app again. If it cannot replace them it puts everything back and
  * starts the app with the previous files untouched. */
 function runSwap(plan, { execPath, appDir, log }) {
-  const helper = path.join(appDir, 'update-swap.js');
+  // The helper must be a real file on disk: it runs while this app is being replaced,
+  // and it cannot be executed from inside app.asar. electron-builder ships it as
+  // resources/update-swap.js (extraResources).
+  const resDir = process.resourcesPath || path.dirname(appDir);
+  let helper = path.join(resDir, 'update-swap.js');
+  if (!fs.existsSync(helper)) helper = path.join(appDir, 'update-swap.js');
   const args = [
     helper,
     JSON.stringify({

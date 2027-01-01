@@ -68,9 +68,11 @@ async function main() {
   const startExtract = path.join(work, 'start');
   asar.extractAll(liveAsar, startExtract);
   for (const f of ['update-pkg.js', 'update-swap.js']) {
-    fs.copyFileSync(path.join(branchRoot, 'app', f), path.join(startExtract, f));
+    fs.copyFileSync(path.join(branchRoot, 'app', f), path.join(startExtract, 'app', f));
   }
-  patchMain(path.join(startExtract, 'main.js'));
+  // the swap helper is shipped as a real file beside app.asar, as the build does
+  fs.copyFileSync(path.join(branchRoot, 'app', 'update-swap.js'), path.join(installDir, 'resources', 'update-swap.js'));
+  patchMain(path.join(startExtract, 'app', 'main.js'));
   setVersion(path.join(startExtract, 'package.json'), '1.0.53');
   asar.createPackage(startExtract, liveAsar);
   log('starting install prepared with the updater, version 1.0.53');
@@ -125,7 +127,7 @@ async function main() {
   log('app running, pid', app1.pid);
 
   // 5. start the helper exactly the way the app does
-  const helper = path.join(installDir, 'update-swap.js');
+  const helper = path.join(installDir, 'resources', 'update-swap.js');
   if (!fs.existsSync(helper)) throw new Error('helper missing from the install');
   const cfg = JSON.stringify({
     pid: app1.pid, installDir, exeName: EXE, stagingDir: staged.plan.stagingDir,
