@@ -88,7 +88,14 @@ async function main() {
   fs.copyFileSync(path.join(branchRoot, 'app', 'update-swap.js'), path.join(installDir, 'resources', 'update-swap.js'));
   patchMain(path.join(startExtract, 'app', 'main.js'));
   setVersion(path.join(startExtract, 'package.json'), '1.0.53');
-  pack(startExtract, liveAsar);
+  // pack to a fresh path and copy over the installed archive: packing onto an
+  // existing asar in place left the header offsets pointing at stale data.
+  const tmpAsar = path.join(work, 'app-1.0.53.asar');
+  pack(startExtract, tmpAsar);
+  const roundTrip = JSON.parse(asar.extractFile(tmpAsar, 'package.json').toString('utf8'));
+  log('round trip version', roundTrip.version);
+  if (roundTrip.version !== '1.0.53') throw new Error('packed asar reads back wrong package.json');
+  fs.copyFileSync(tmpAsar, liveAsar);
   log('starting install prepared with the updater, version 1.0.53');
 
   // 2. payload for 1.0.54
