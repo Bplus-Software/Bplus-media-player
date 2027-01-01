@@ -22,6 +22,14 @@ const branchRoot = process.argv[3] || process.cwd();
 const EXE = 'Bplus Media Player.exe';
 const asar = require('asar');
 
+// Pack with the asar CLI: the JS API produced a package whose header pointed at
+// the wrong offsets on Windows, which corrupted package.json on extraction.
+function pack(src, dest) {
+  const bin = process.platform === 'win32' ? 'npx.cmd' : 'npx';
+  const r = spawnSync(bin, ['--yes', 'asar', 'pack', src, dest], { stdio: 'inherit', shell: process.platform === 'win32' });
+  if (r.status !== 0) throw new Error('asar pack failed: ' + r.status);
+}
+
 const log = (...a) => console.log('[e2e]', ...a);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -74,7 +82,7 @@ async function main() {
   fs.copyFileSync(path.join(branchRoot, 'app', 'update-swap.js'), path.join(installDir, 'resources', 'update-swap.js'));
   patchMain(path.join(startExtract, 'app', 'main.js'));
   setVersion(path.join(startExtract, 'package.json'), '1.0.53');
-  await asar.createPackage(startExtract, liveAsar);
+  pack(startExtract, liveAsar);
   log('starting install prepared with the updater, version 1.0.53');
 
   // 2. payload for 1.0.54
@@ -85,7 +93,7 @@ async function main() {
   fs.writeFileSync(path.join(nextTree, 'E2E_MARKER.txt'), 'reached 1.0.54');
   setVersion(path.join(nextTree, 'package.json'), '1.0.54');
   const nextAsar = path.join(work, 'app-1.0.54.asar');
-  await asar.createPackage(nextTree, nextAsar);
+  pack(nextTree, nextAsar);
 
   const buildDir = path.join(work, 'build54');
   fs.cpSync(installDir, buildDir, { recursive: true });
