@@ -20,7 +20,7 @@ const { spawn, spawnSync } = require('child_process');
 const installDir = process.argv[2];
 const branchRoot = process.argv[3] || process.cwd();
 const EXE = 'Bplus Media Player.exe';
-const asar = require('asar');
+const asar = require('@electron/asar');
 
 // Pack with the asar CLI: the JS API produced a package whose header pointed at
 // the wrong offsets on Windows, which corrupted package.json on extraction.
@@ -28,7 +28,7 @@ function pack(src, dest) {
   // Call the CLI's JS entry with node directly: going through npx with a shell
   // splits the install path at its spaces on Windows, and the pack silently
   // produced a folder instead of an archive.
-  const cli = require.resolve('asar/bin/asar.js');
+  const cli = require.resolve('@electron/asar/bin/asar.js');
   const r = spawnSync(process.execPath, [cli, 'pack', src, dest], { stdio: 'inherit' });
   if (r.status !== 0) throw new Error('asar pack failed: ' + r.status);
   const st = fs.statSync(dest);

@@ -33,7 +33,7 @@ jobs:
 
       - name: Add the asar tool the app build uses
         shell: pwsh
-        run: npm install --no-audit --no-fund asar@3
+        run: npm install --no-audit --no-fund @electron/asar@3
 
       - name: Run the launch-path test
         shell: pwsh
