@@ -8,9 +8,19 @@
  *
  * Exit codes: 0 swapped, 2 rolled back, 3 could not roll back.
  */
-const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
+
+/* Electron patches fs so that any path ending in .asar is treated as a directory
+ * (that is how require() reads inside an archive). This helper runs under
+ * ELECTRON_RUN_AS_NODE, and with the patched fs every copy or rename of
+ * resources\app.asar fails with EISDIR. original-fs is the unpatched module. */
+let fs;
+try {
+  fs = require('original-fs');
+} catch (_) {
+  fs = require('fs');
+}
 
 const cfg = JSON.parse(process.argv[2] || '{}');
 const logFile = cfg.logFile || path.join(cfg.stagingDir || '.', 'swap.log');
@@ -131,6 +141,7 @@ async function main() {
     backups.push(replaceFile(stagedExe, exePath));
     done.push(exePath);
 
+    try { log('fs module: ' + (fs === require('fs') ? 'patched (electron)' : 'original-fs')); } catch (_) {}
     log('plan files=' + JSON.stringify(cfg.files) + ' staging=' + cfg.stagingDir);
     for (const rel of cfg.files) {
       const live = path.join(cfg.installDir, rel);
