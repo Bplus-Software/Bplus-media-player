@@ -80,6 +80,8 @@ async function main() {
   // 2. payload for 1.0.54
   const nextTree = path.join(work, 'next');
   asar.extractAll(liveAsar, nextTree);
+  log('nextTree entries:', fs.readdirSync(nextTree).join(','));
+  log('nextTree/package.json head:', fs.readFileSync(path.join(nextTree, 'package.json'), 'utf8').slice(0, 120).replace(/\s+/g, ' '));
   fs.writeFileSync(path.join(nextTree, 'E2E_MARKER.txt'), 'reached 1.0.54');
   setVersion(path.join(nextTree, 'package.json'), '1.0.54');
   const nextAsar = path.join(work, 'app-1.0.54.asar');
@@ -90,7 +92,8 @@ async function main() {
   fs.copyFileSync(nextAsar, path.join(buildDir, 'resources', 'app.asar'));
 
   const payloadDir = path.join(work, 'payload');
-  const r = spawnSync(process.execPath, [
+  const py = process.platform === 'win32' ? 'python' : 'python3';
+  const r = spawnSync(py, [
     path.join(branchRoot, 'tools', 'make_update_manifest.py'), installDir, buildDir, '1.0.54', payloadDir
   ], { stdio: 'inherit' });
   if (r.status !== 0) throw new Error('payload build failed');
